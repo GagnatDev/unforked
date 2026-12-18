@@ -9,13 +9,18 @@ allowBuilds:
   sharp: true
   ssh2: false
 
-# Hold releases published after 2026-12-17T08:23Z that are not security fixes.
-# Drop a pin once that release is older than 24 hours.
 overrides:
+  # Keeps the tree on one Node 24 types version, matching the Node 24 LTS runtime.
+  # @types/ssh2 (via testcontainers) asks for ^18 and npm's latest is 26.x, so dropping
+  # this pulls a second @types/node major into the tree. Not a release-age hold: move it
+  # with the Node 24 line, and do not drop it while the repo is on Node 24.
+  "@types/node": 24.19.5
+
+  # Hold releases published after 2026-12-17T08:23Z that are not security fixes.
+  # Drop a pin once that release is older than 24 hours.
   "@aws-sdk/client-s3": 3.1192.0
   "@aws-sdk/s3-request-presigner": 3.1192.0
   "@playwright/test": 1.66.0
-  "@types/node": 24.19.5
   baseline-browser-mapping: 2.11.44
   electron-to-chromium: 1.5.511
   i18next: 27.2.13
