@@ -61,10 +61,15 @@ spec:
               port: 8080
             failureThreshold: 30
             periodSeconds: 10
+          # Liveness/startup stay on /health (no DB work) so a database blip never
+          # restarts the pod; readiness uses /ready, which checks the DB and drops
+          # the pod from Service rotation while it is unreachable.
           readinessProbe:
             httpGet:
-              path: /health
+              path: /ready
               port: 8080
+            # Exceeds /ready's 1s DB-check timeout so the app answers 503 first.
+            timeoutSeconds: 2
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
@@ -117,7 +122,9 @@ spec:
               value: production
           # Do not point readiness at /readyz — it only checks JWKS and becomes
           # ready while the app is still importing users. Probe unforked :8080
-          # on the pod loopback so Service traffic waits until import finishes.
+          # on the pod loopback so Service traffic waits until import finishes:
+          # startup waits on /health (app listening), readiness on /ready (app
+          # listening and its database reachable).
           startupProbe:
             exec:
               command:
@@ -135,7 +142,7 @@ spec:
               command:
                 - node
                 - -e
-                - "fetch('http://127.0.0.1:8080/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+                - "fetch('http://127.0.0.1:8080/ready').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
             timeoutSeconds: 5
             initialDelaySeconds: 3
             periodSeconds: 10

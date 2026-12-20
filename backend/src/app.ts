@@ -10,7 +10,7 @@ import { requireAuth } from "./middleware/auth.js";
 import { apiKeyRoutes } from "./routes/apiKeys.js";
 import { eventRoutes, type EventStreamOptions } from "./routes/events.js";
 import { pushRoutes, type PushRouteOptions } from "./routes/push.js";
-import { healthRouter } from "./routes/health.js";
+import { healthRouter, readinessRouter, type ReadinessOptions } from "./routes/health.js";
 import { userRoutes } from "./routes/users.js";
 import { familyRoutes } from "./routes/family.js";
 import { recipeRoutes } from "./routes/recipes.js";
@@ -30,6 +30,8 @@ export interface AppDeps {
   push?: PushRouteOptions;
   /** Recipe photo storage wiring. Defaults to env S3 config; tests pass a fake. */
   photos?: PhotoRouteOptions;
+  /** /ready DB-check tuning (timeout). Tests shrink it. */
+  readiness?: ReadinessOptions;
 }
 
 function setStaticCacheHeaders(res: Response, filePath: string): void {
@@ -57,6 +59,7 @@ export function buildApp(deps: AppDeps): Express {
   app.use(cors({ origin: true, credentials: true }));
 
   app.use(healthRouter);
+  app.use(readinessRouter(deps.db, deps.readiness));
 
   // Authenticated API. Identity comes from the auth-proxy sidecar's headers;
   // there are no public auth endpoints (login/logout are owned by the sidecar).
