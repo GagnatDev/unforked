@@ -77,6 +77,42 @@ Good (functional): `feat(nav): open app on Today and group secondary links in me
 
 Good (technical when relevant): `fix(frontend): forward ref from Button for PopoverTrigger anchor`
 
+## Merging, deploys and dependencies
+
+Merging to `main` **is a production deploy**: once CI passes on `main`, `deploy.yml` builds the image and rolls it out to the cluster. There is no staging. These rules apply to every agent working in this repo. The overall strategy, risk tiers and readiness levels are in GagnatDev/homectl-infra#31, and this repo's roadmap is #147.
+
+### Readiness level: L0
+
+Agents open PRs, and **a human merges them**. Agents never merge, approve, enable auto-merge or push to `main`, unless a human explicitly asks for that one PR. This section will change when the repo reaches L1. Until then, the tiers below say how much review a PR needs, not whether an agent may merge it.
+
+### Risk tiers
+
+Put the tier in the PR description (for example `Risk: T0`). If a PR could fit two tiers, use the higher one. Each change should be in the lowest tier it can honestly fit, so split PRs that mix tiers.
+
+| Tier | What it covers | Who merges |
+| --- | --- | --- |
+| **T0** | Patch and minor updates to dev tooling (types, test, lint and build tools) and to the Actions used in CI; docs-only changes; test-only changes. | Auto-merge on green required checks, once the repo reaches L1. A human until then. |
+| **T1** | Patch and minor updates to runtime dependencies (anything bundled into `backend/dist` or `frontend/dist`); ordinary app changes covered by tests. | A human, after reading the diff. |
+| **T2** | Any **major** version bump; Node or base-image versions; anything in `k8s/`; `Dockerfile`; `.github/workflows/`; database migrations (`backend/migrations/`); the service worker or PWA setup (`frontend/public/*-sw.js`, `VitePWA` in `frontend/vite.config.ts`); auth, sessions or the machine API. | A human, who checks the PR's deploy and rollback plan. |
+| **T3** | Destructive or irreversible changes: dropping or rewriting data, removing columns or tables, changing secrets or the cluster outside this repo. | A human, who plans the change. Agents propose it in an issue first and don't open the PR unprompted. |
+
+### Dependency updates
+
+- **One major per PR.** Don't bundle majors (for example TypeScript and Vite and Vitest together, as in #146), and keep majors out of the weekly patch/minor PR. Each major PR says what changed upstream, and why the tests cover it.
+- **Keep dependencies in the right group.** Tooling such as type packages, test, lint and build tools, `pino-pretty` and `shadcn` goes in `devDependencies`. Only code that runs in production belongs in `dependencies`. Don't move a package between groups as a side effect of an update.
+- **Don't edit the lockfile by hand.** Change it only with `pnpm install` / `pnpm update`, then commit `pnpm-lock.yaml`. Never commit `package-lock.json` or `yarn.lock`.
+- **Don't widen `engines` or `packageManager`** to make an install pass. Node and pnpm versions change only in their own PR (T2).
+- **Fresh releases:** don't pin a version published in the last few days unless it's a security fix, and say so in the PR when it is.
+- When an update needs code changes, put them in the same PR and explain them in the description.
+
+### CI and deploy rules
+
+- **Never use `[ci skip]` or `[skip ci]`** (or any variant) in a commit, merge or PR title. Every change to `main` must run CI. This includes docs-only changes.
+- Never skip, disable or quarantine a test, add `retries` or `test.fixme`, lower the coverage thresholds, or weaken a CI check just to get green. Fix the cause, or stop and report it.
+- Don't trigger `deploy.yml` with `workflow_dispatch`, and don't run `kubectl` against the production cluster, unless a human asks you to.
+- Don't fix production by trial and error against `k8s/deployment.yml` (as in `1f51dff` → `024ce14` → `3e39d74`). Reproduce the problem, explain the fix in the PR, and leave the merge to a human (T2).
+- **Migrations must be backward compatible with the release that is running**, because the app migrates at boot and rollbacks don't undo migrations. Use expand/contract: add the new column or table, ship the code that uses it, and remove the old one in a later release. Never edit a migration that has already been merged.
+
 ## Cursor Cloud specific instructions
 
 These are durable, non-obvious caveats for running this repo on a Cursor Cloud VM. The update script (`pnpm install`) refreshes workspace dependencies on startup; everything below is already provisioned in the VM image.
