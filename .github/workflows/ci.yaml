@@ -121,17 +121,17 @@ jobs:
             -e DISABLE_AUTH=true \
             unforked:ci
 
-      - name: Wait for the app to become healthy
+      - name: Wait for the app to become ready (database reachable)
         run: |
           for _ in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8080/health; then exit 0; fi
+            if curl -fsS http://127.0.0.1:8080/ready; then exit 0; fi
             if [ "$(docker inspect -f '{{.State.Running}}' unforked)" != "true" ]; then
-              echo "::error::container exited before becoming healthy"
+              echo "::error::container exited before becoming ready"
               exit 1
             fi
             sleep 1
           done
-          echo "::error::container did not become healthy within 60s"
+          echo "::error::container did not become ready within 60s"
           exit 1
 
       - name: Check the SPA is served
