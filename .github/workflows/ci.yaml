@@ -71,3 +71,96 @@ jobs:
         env:
           CI: "true"
         run: pnpm --filter meal-planning-frontend run e2e
+
+  # Builds the real production image (Dockerfile → bundled dist/server.js + built
+  # SPA) and runs the @integration Playwright specs against it, so a dependency
+  # bump that breaks bundling or the runtime image fails the PR instead of the
+  # post-merge deploy. Independent of `verify`: it builds inside Docker, so it
+  # runs in parallel for faster feedback. Nothing is pushed.
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: unforked
+          POSTGRES_PASSWORD: unforked
+          POSTGRES_DB: unforked
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U unforked"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: unforked:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start production image
+        # Host networking: the container reaches the Postgres service on
+        # localhost:5432 and serves the app on localhost:8080, as in the pod.
+        # DISABLE_AUTH seeds the dev principal at boot, as e2e-server.ts does.
+        run: |
+          docker run -d --name unforked --network host \
+            -e DATABASE_URL=postgresql://unforked:unforked@127.0.0.1:5432/unforked \
+            -e DISABLE_AUTH=true \
+            unforked:ci
+
+      - name: Wait for the app to become healthy
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health; then exit 0; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' unforked)" != "true" ]; then
+              echo "::error::container exited before becoming healthy"
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "::error::container did not become healthy within 60s"
+          exit 1
+
+      - name: Check the SPA is served
+        run: |
+          curl -fsS -o "$RUNNER_TEMP/index.html" http://127.0.0.1:8080/
+          grep -q '<div id="root"' "$RUNNER_TEMP/index.html"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24.24.0"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter meal-planning-frontend exec playwright install --with-deps chromium
+
+      - name: Run integration e2e against the image
+        env:
+          CI: "true"
+          E2E_APP_URL: http://127.0.0.1:8080
+        run: pnpm --filter meal-planning-frontend exec playwright test --grep @integration
+
+      - name: Container logs
+        if: failure()
+        run: docker logs unforked

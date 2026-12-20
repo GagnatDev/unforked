@@ -6,8 +6,18 @@ const backendHost = process.env.E2E_BACKEND_HOST ?? '127.0.0.1'
 const backendPort = process.env.E2E_BACKEND_PORT ?? '18080'
 /** Dedicated port avoids reusing a dev Vite that proxies to the wrong API. */
 const vitePort = process.env.E2E_VITE_PORT ?? '4174'
+/**
+ * Origin of an already-running app (e.g. the production Docker image in CI,
+ * which serves the built SPA and the API from one origin). When set, Playwright
+ * starts no web servers and points both the browser and the specs' direct API
+ * calls (`PLAYWRIGHT_API_ORIGIN`) at it. Unset: the default tsx backend + Vite.
+ */
+const externalAppUrl = process.env.E2E_APP_URL
+if (externalAppUrl) process.env.PLAYWRIGHT_API_ORIGIN ??= externalAppUrl
 const baseURL =
-  process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${vitePort}`
+  externalAppUrl ??
+  process.env.PLAYWRIGHT_BASE_URL ??
+  `http://127.0.0.1:${vitePort}`
 const e2eApiOrigin = `http://${backendHost}:${backendPort}`
 
 // Recipe persistence specs are tagged @integration; run mocked-only with --grep-invert @integration
@@ -31,8 +41,14 @@ export default defineConfig({
     trace: process.env.CI ? 'on-first-retry' : 'off',
     /** Keeps ISO week / calendar `data-day` aligned with assertions in e2e. */
     timezoneId: 'UTC',
+    /**
+     * The production build registers a service worker (vite-plugin-pwa; it is
+     * off under the Vite dev server), and SW-handled fetches bypass page.route().
+     * Block it against an external app so specs mock exactly as they do locally.
+     */
+    ...(externalAppUrl ? { serviceWorkers: 'block' as const } : {}),
   },
-  webServer: [
+  webServer: externalAppUrl ? undefined : [
     {
       // Node backend with a self-provisioned Testcontainers Postgres + DISABLE_AUTH.
       // `pnpm --filter` resolves the workspace root from the frontend dir.
