@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
@@ -49,6 +49,7 @@ const actions = {
   completeTrip: vi.fn(),
   undoTrip: vi.fn(),
   setTripCost: vi.fn(),
+  moveRemainingToNextWeek: vi.fn(),
 }
 
 function renderPage(
@@ -67,6 +68,7 @@ function renderPage(
   mocks.useShoppingList.mockReturnValue({
     items,
     trips: [],
+    nextWeekId: '2026-W29',
     loading: false,
     error: null,
     adding: false,
@@ -369,5 +371,36 @@ describe('ShoppingList hide-checked toggle', () => {
 
     expect((screen.getByLabelText('Hide checked items') as HTMLInputElement).checked).toBe(true)
     expect(screen.queryByText('Butter')).toBeNull()
+  })
+})
+
+describe('ShoppingList move remaining to next week', () => {
+  it('moves the unchecked manual items only after confirming, then offers to open next week', async () => {
+    actions.moveRemainingToNextWeek.mockResolvedValue(2)
+    renderPage([
+      entry({ id: 'coffee', name: 'Coffee', manual: true }),
+      entry({ id: 'soap', name: 'Soap', manual: true }),
+      entry({ id: 'jam', name: 'Jam', manual: true, checked: true }),
+      entry({ id: 'milk', name: 'Milk', manual: false }),
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move remaining extras to next week' }))
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByText(/2 items you added that aren't in the cart move to the list for Week 29, 2026/),
+    ).toBeTruthy()
+    expect(actions.moveRemainingToNextWeek).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move 2 items' }))
+
+    expect(actions.moveRemainingToNextWeek).toHaveBeenCalledTimes(1)
+    await waitFor(() =>
+      expect(screen.getByText('Moved 2 items to the list for Week 29, 2026.')).toBeTruthy(),
+    )
+    expect(screen.getByRole('button', { name: 'Open next week' })).toBeTruthy()
+  })
+
+  it('is not offered when only recipe items or checked items are left', () => {
+    renderPage([entry({ manual: false }), entry({ id: 'jam', manual: true, checked: true })])
+    expect(screen.queryByRole('button', { name: 'Move remaining extras to next week' })).toBeNull()
   })
 })

@@ -7,11 +7,19 @@ import {
   appendOutboxOp,
   getLocalMealPlan,
   getLocalRecipe,
+  getLocalShoppingList,
   listOutboxOps,
+  putLocalShoppingList,
   type OutboxOp,
 } from './db'
 import { __resetCrossTabForTests, startLeaderElection } from './crossTab'
-import { createRecipe, deleteRecipe, saveMealPlan, updateRecipe } from './mutations'
+import {
+  createRecipe,
+  deleteRecipe,
+  moveRemainingManualItems,
+  saveMealPlan,
+  updateRecipe,
+} from './mutations'
 import { __resetOutboxSyncForTests, drainOutbox, kickOutboxSync } from './outboxSync'
 
 // The drain reports successful shopping flushes to the live-events echo gate
@@ -753,6 +761,53 @@ describe('drainOutbox — shopping trips ("Shopping done" / undo)', () => {
       op({ entity: 'shoppingTrip', type: 'update', key: 'trip-9', payload: { weekId: 'w', totalCost: 5 } }),
     )
     await drainOutbox()
+    expect(await listOutboxOps()).toHaveLength(0)
+  })
+})
+
+describe('move remaining extras to next week', () => {
+  const item = (id: string, name: string, extra: { checked?: boolean; manual?: boolean } = {}) => ({
+    id,
+    name,
+    quantity: '2',
+    unit: 'pk',
+    recipeIds: [],
+    category: 'pantry' as const,
+    checked: false,
+    manual: true,
+    ...extra,
+  })
+
+  it('moves only unchecked manual items, offline, as an add next week and a delete here', async () => {
+    fetchMock.mockRejectedValue(new TypeError('offline'))
+    await putLocalShoppingList('2026-W28', {
+      weekIdentifier: '2026-W28',
+      items: [
+        item('coffee', 'Coffee'),
+        item('jam', 'Jam', { checked: true }),
+        item('milk', 'Milk', { manual: false }),
+      ],
+    })
+
+    expect(await moveRemainingManualItems('2026-W28', '2026-W29')).toBe(1)
+
+    expect((await getLocalShoppingList('2026-W28'))?.items.map((i) => i.id)).toEqual(['jam', 'milk'])
+    const nextWeek = await getLocalShoppingList('2026-W29')
+    expect(nextWeek?.items).toHaveLength(1)
+    expect(nextWeek?.items[0]).toMatchObject({ name: 'Coffee', quantity: '2', unit: 'pk', manual: true })
+    expect(nextWeek?.items[0].id).not.toBe('coffee')
+
+    // Let the write's own (offline) kick finish before coming back online.
+    await drainOutbox()
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(res(201, '{}'))
+    await drainOutbox()
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => [init.method, url])
+    expect(calls).toEqual([
+      ['POST', '/api/shopping-lists/items?week=2026-W29'],
+      ['DELETE', '/api/shopping-lists/items/coffee?week=2026-W28'],
+    ])
     expect(await listOutboxOps()).toHaveLength(0)
   })
 })

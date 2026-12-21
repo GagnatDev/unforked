@@ -7,6 +7,7 @@ import {
   completeShoppingTrip,
   deleteShoppingItem,
   markShoppingListReady,
+  moveRemainingManualItems,
   patchShoppingItem,
   reopenShoppingList,
   setShoppingTripCost,
@@ -15,6 +16,7 @@ import {
 import { pullShoppingList } from '@/local/pullDemand'
 import { useBackgroundPull } from '@/local/useBackgroundPull'
 import { useLocal } from '@/local/useLocal'
+import { shiftWeekId } from '@/lib/week-id'
 import type { ShoppingCategory, ShoppingListEntry, ShoppingListStatus, ShoppingTrip } from '@/types'
 
 export type UseShoppingListResult = {
@@ -22,6 +24,8 @@ export type UseShoppingListResult = {
   items: ShoppingListEntry[] | null
   /** Completed trips this week, oldest first. */
   trips: ShoppingTrip[]
+  /** The week after this one: where "Move remaining to next week" puts items. */
+  nextWeekId: string | null
   loading: boolean
   error: string | null
   adding: boolean
@@ -52,6 +56,11 @@ export type UseShoppingListResult = {
   undoTrip: (tripId: string) => void
   /** Record (or clear, with null) what a completed trip cost, in kroner. */
   setTripCost: (tripId: string, totalCost: number | null) => void
+  /**
+   * Move every unchecked manual item to next week's list. Resolves to how
+   * many items moved.
+   */
+  moveRemainingToNextWeek: () => Promise<number>
 }
 
 /**
@@ -158,9 +167,16 @@ export function useShoppingList(weekId: string): UseShoppingListResult {
     [weekId],
   )
 
+  const nextWeekId = shiftWeekId(weekId, 1)
+  const moveRemainingToNextWeek = useCallback(async (): Promise<number> => {
+    if (!nextWeekId) return 0
+    return moveRemainingManualItems(weekId, nextWeekId)
+  }, [weekId, nextWeekId])
+
   return {
     items,
     trips: doc?.trips ?? EMPTY_TRIPS,
+    nextWeekId,
     loading,
     error,
     adding,
@@ -181,6 +197,7 @@ export function useShoppingList(weekId: string): UseShoppingListResult {
     completeTrip,
     undoTrip,
     setTripCost,
+    moveRemainingToNextWeek,
   }
 }
 

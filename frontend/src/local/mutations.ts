@@ -360,3 +360,34 @@ export async function undoShoppingTrip(weekId: string, tripId: string): Promise<
   })
   kickOutboxSync()
 }
+
+// --- move remaining manual items to next week ---
+
+/**
+ * "Move remaining to next week": every unchecked *manual* item on `weekId`'s
+ * list is added to `toWeekId`'s list and removed from this one. It is built
+ * from the ordinary item ops (a create on next week, then a delete here), so
+ * it works offline and drains like any other add or delete. Recipe-derived
+ * items stay: they belong to this week's planned meals and would be
+ * regenerated from the plan anyway. Returns how many items moved.
+ */
+export async function moveRemainingManualItems(weekId: string, toWeekId: string): Promise<number> {
+  const remaining =
+    (await getLocalShoppingList(weekId))?.items.filter((i) => i.manual && !i.checked) ?? []
+  for (const source of remaining) {
+    const item: ShoppingListEntry = { ...source, id: uuid(), checked: false }
+    await mutateLocalShoppingList(
+      toWeekId,
+      (doc) =>
+        doc ? { ...doc, items: [...doc.items, item] } : { weekIdentifier: toWeekId, items: [item] },
+      shoppingItemOp('create', item.id, { weekId: toWeekId, item }),
+    )
+    await mutateLocalShoppingList(
+      weekId,
+      (doc) => (doc ? { ...doc, items: doc.items.filter((i) => i.id !== source.id) } : doc),
+      shoppingItemOp('delete', source.id, { weekId }),
+    )
+  }
+  if (remaining.length > 0) kickOutboxSync()
+  return remaining.length
+}

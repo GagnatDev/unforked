@@ -236,6 +236,18 @@
       "amountInvalid": "Skriv inn et beløp i kroner, f.eks. 349 eller 349,50.",
       "skip": "Hopp over",
       "confirm": "Avslutt handleturen"
+    },
+    "moveRemaining": "Flytt resten av ekstravarene til neste uke",
+    "movedNotice_one": "Flyttet {{count}} vare til handlelisten for {{week}}.",
+    "movedNotice_other": "Flyttet {{count}} varer til handlelisten for {{week}}.",
+    "openNextWeek": "Åpne neste uke",
+    "moveDialog": {
+      "title": "Flytt resten av ekstravarene til neste uke",
+      "description_one": "{{count}} vare du har lagt til som ikke er i handlekurven flyttes til handlelisten for {{week}}. Ingredienser til denne ukens middager blir værende.",
+      "description_other": "{{count}} varer du har lagt til som ikke er i handlekurven flyttes til handlelisten for {{week}}. Ingredienser til denne ukens middager blir værende.",
+      "cancel": "Avbryt",
+      "confirm_one": "Flytt {{count}} vare",
+      "confirm_other": "Flytt {{count}} varer"
     }
   },
   "notifications": {

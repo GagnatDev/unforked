@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useLocale } from '@/hooks/useLocale'
 import { usePersistedFlag } from '@/hooks/usePersistedFlag'
 import { groupItemsByCategory, hideCheckedItems } from '@/lib/shoppingCategories'
-import { formatIsoTimeOrDateTime, formatKroner } from '@/lib/format'
+import { formatIsoTimeOrDateTime, formatKroner, formatWeekId } from '@/lib/format'
 import { formatLoadErrorMessage } from '@/lib/loadErrors'
 import { isWeekId } from '@/lib/week-id'
 import { AddItemForm } from './shopping-list/AddItemForm'
@@ -20,6 +20,7 @@ import {
   buildShoppingListTxt,
   downloadFile,
 } from './shopping-list/exportShoppingList'
+import { MoveToNextWeekDialog } from './shopping-list/MoveToNextWeekDialog'
 import { useShoppingList } from './shopping-list/useShoppingList'
 import { useShoppingWeek } from './shopping-list/useShoppingWeek'
 
@@ -40,6 +41,7 @@ export default function ShoppingList() {
   const {
     items,
     trips,
+    nextWeekId,
     loading,
     error,
     adding,
@@ -59,8 +61,14 @@ export default function ShoppingList() {
     completeTrip,
     undoTrip,
     setTripCost,
+    moveRemainingToNextWeek,
   } = useShoppingList(weekId)
   const [completing, setCompleting] = useState(false)
+  const [confirmingMove, setConfirmingMove] = useState(false)
+  // Confirmation of the last move, shown only while its week is in view.
+  const [moved, setMoved] = useState<{ fromWeek: string; toWeek: string; count: number } | null>(
+    null,
+  )
 
   const groups = items ? groupItemsByCategory(items) : []
   // Exports always cover the full list; only the rendered sections are filtered.
@@ -83,7 +91,18 @@ export default function ShoppingList() {
 
   const total = items?.length ?? 0
   const checkedCount = items?.filter((item) => item.checked).length ?? 0
+  // Only manual items move: recipe items belong to this week's planned meals.
+  const movableCount = items?.filter((item) => item.manual && !item.checked).length ?? 0
   const boughtCount = trips.reduce((sum, trip) => sum + trip.items.length, 0)
+  const movedNotice = moved?.fromWeek === weekId ? moved : null
+
+  const moveRemaining = () => {
+    if (!nextWeekId) return
+    const fromWeek = weekId
+    void moveRemainingToNextWeek().then((count) => {
+      if (count > 0) setMoved({ fromWeek, toWeek: nextWeekId, count })
+    })
+  }
   const spent = totalSpent(trips)
   const shopping = status === 'approved'
   const ready = status === 'ready'
@@ -202,6 +221,30 @@ export default function ShoppingList() {
         </section>
       )}
 
+      {movedNotice && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-muted px-4 py-3 text-sm"
+        >
+          <p className="min-w-0 flex-1">
+            {t('shoppingList.movedNotice', {
+              count: movedNotice.count,
+              week: formatWeekId(movedNotice.toWeek, locale),
+            })}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setMoved(null)
+              setWeekId(movedNotice.toWeek)
+            }}
+            className="h-9 rounded-full px-4"
+          >
+            {t('shoppingList.openNextWeek')}
+          </Button>
+        </div>
+      )}
+
       {error && (
         <p role="status" className="mb-4 text-sm text-muted-foreground">
           {formatLoadErrorMessage(error, t)}
@@ -248,6 +291,17 @@ export default function ShoppingList() {
           <AddItemForm onAdd={addItem} adding={adding} />
           {groups.length > 0 && (
             <p className="flex flex-wrap gap-2">
+              {/* Extras that didn't get bought this week can follow along to
+                  the next one instead of being re-added by hand. */}
+              {movableCount > 0 && nextWeekId && (
+                <Button
+                  onClick={() => setConfirmingMove(true)}
+                  variant="secondary"
+                  className="h-10 rounded-full px-4"
+                >
+                  {t('shoppingList.moveRemaining')}
+                </Button>
+              )}
               <Button onClick={exportText} variant="secondary" className="h-10 rounded-full px-4">
                 {t('shoppingList.exportTxt')}
               </Button>
@@ -264,6 +318,13 @@ export default function ShoppingList() {
         onOpenChange={setCompleting}
         itemCount={checkedCount}
         onComplete={completeTrip}
+      />
+      <MoveToNextWeekDialog
+        open={confirmingMove}
+        onOpenChange={setConfirmingMove}
+        itemCount={movableCount}
+        nextWeekLabel={nextWeekId ? formatWeekId(nextWeekId, locale) : ''}
+        onConfirm={moveRemaining}
       />
     </div>
   )
