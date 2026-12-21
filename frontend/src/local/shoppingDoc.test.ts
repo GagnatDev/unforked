@@ -3,12 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { PersistedShoppingListDoc, ShoppingListEntry } from '@/types'
 import {
   approveShoppingDoc,
-  carryOverIntoDoc,
-  carryOverOutOfDoc,
   clearShoppingStatus,
   completeShoppingTripInDoc,
   markShoppingDocReady,
-  nextWeekEntry,
   setShoppingTripCostInDoc,
   undoShoppingTripInDoc,
 } from './shoppingDoc'
@@ -132,71 +129,5 @@ describe('status transforms', () => {
 
     expect(markShoppingDocReady(approved, { id: 'u1', email: 'ann@example.com' }, 't3')).toBe(approved)
     expect(clearShoppingStatus(approved)).toEqual(doc([]))
-  })
-})
-
-describe('carry-over to next week', () => {
-  const milk = entry({ id: 'milk', sources: [{ day: 'monday', recipeId: 'r1' }] })
-  const jam = entry({ id: 'jam', name: 'Jam', manual: true, recipeIds: [], category: 'pantry' })
-  const eggs = entry({ id: 'eggs', name: 'Eggs', checked: true })
-  const move = {
-    id: 'move-1',
-    toWeek: '2026-W29',
-    movedAt: '2026-07-12T18:00:00.000Z',
-    movedBy: 'user-1',
-    movedByEmail: 'ann@example.com',
-    items: [
-      { sourceId: 'milk', item: nextWeekEntry(milk, 'next-milk') },
-      { sourceId: 'jam', item: nextWeekEntry(jam, 'next-jam') },
-      { sourceId: 'eggs', item: nextWeekEntry(eggs, 'next-eggs') },
-    ],
-  }
-
-  it('turns a remaining item into an unchecked manual entry with the new id', () => {
-    expect(nextWeekEntry(milk, 'n1')).toEqual({
-      id: 'n1',
-      name: 'Milk',
-      quantity: '1',
-      unit: 'l',
-      recipeIds: [],
-      category: 'dairy',
-      checked: false,
-      manual: true,
-    })
-  })
-
-  it('takes the listed unchecked items off this week and records them', () => {
-    const result = carryOverOutOfDoc(doc([milk, jam, eggs]), move)
-    expect(result.items.map((i) => i.id)).toEqual(['eggs'])
-    expect(result.carryOvers).toEqual([
-      {
-        id: 'move-1',
-        toWeek: '2026-W29',
-        movedAt: move.movedAt,
-        movedBy: 'user-1',
-        movedByEmail: 'ann@example.com',
-        items: [milk, jam],
-      },
-    ])
-    // Replaying the same move is a no-op.
-    expect(carryOverOutOfDoc(result, move)).toBe(result)
-  })
-
-  it('leaves the doc alone when nothing listed is left', () => {
-    const start = doc([eggs])
-    expect(carryOverOutOfDoc(start, move)).toBe(start)
-  })
-
-  it('adds the moved entries to next week, creating the list if needed, without duplicates', () => {
-    const created = carryOverIntoDoc(null, move)
-    expect(created?.weekIdentifier).toBe('2026-W29')
-    expect(created?.items.map((i) => i.id)).toEqual(['next-milk', 'next-jam', 'next-eggs'])
-
-    const existing = { weekIdentifier: '2026-W29', items: [nextWeekEntry(jam, 'next-jam')] }
-    expect(carryOverIntoDoc(existing, move)?.items.map((i) => i.id)).toEqual([
-      'next-jam',
-      'next-milk',
-      'next-eggs',
-    ])
   })
 })

@@ -41,7 +41,6 @@ export default function ShoppingList() {
   const {
     items,
     trips,
-    carryOvers,
     nextWeekId,
     loading,
     error,
@@ -92,9 +91,9 @@ export default function ShoppingList() {
 
   const total = items?.length ?? 0
   const checkedCount = items?.filter((item) => item.checked).length ?? 0
-  const remainingCount = total - checkedCount
+  // Only manual items move: recipe items belong to this week's planned meals.
+  const movableCount = items?.filter((item) => item.manual && !item.checked).length ?? 0
   const boughtCount = trips.reduce((sum, trip) => sum + trip.items.length, 0)
-  const movedCount = carryOvers.reduce((sum, move) => sum + move.items.length, 0)
   const movedNotice = moved?.fromWeek === weekId ? moved : null
 
   const moveRemaining = () => {
@@ -137,12 +136,11 @@ export default function ShoppingList() {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
           <h1 className="mb-1">{t('shoppingList.title')}</h1>
-          {(total > 0 || boughtCount > 0 || movedCount > 0) && (
+          {(total > 0 || boughtCount > 0) && (
             <p className="text-sm text-muted-foreground">
               {[
                 total > 0 ? t('shoppingList.itemCount', { count: total }) : null,
                 boughtCount > 0 ? t('shoppingList.boughtThisWeek', { count: boughtCount }) : null,
-                movedCount > 0 ? t('shoppingList.movedToNextWeek', { count: movedCount }) : null,
                 spent !== null ? t('shoppingList.spentThisWeek', { amount: formatKroner(spent, locale) }) : null,
               ]
                 .filter(Boolean)
@@ -283,13 +281,7 @@ export default function ShoppingList() {
               {/* An empty open list means two different things: nothing planned
                   yet, or everything already bought on this week's trips. */}
               <Trans
-                i18nKey={
-                  trips.length > 0
-                    ? 'shoppingList.allBought'
-                    : carryOvers.length > 0
-                      ? 'shoppingList.allMoved'
-                      : 'shoppingList.noIngredients'
-                }
+                i18nKey={trips.length > 0 ? 'shoppingList.allBought' : 'shoppingList.noIngredients'}
                 components={{ 1: <Link to="/meal-plan" /> }}
               />
             </p>
@@ -299,9 +291,9 @@ export default function ShoppingList() {
           <AddItemForm onAdd={addItem} adding={adding} />
           {groups.length > 0 && (
             <p className="flex flex-wrap gap-2">
-              {/* Whatever didn't get bought this week can follow along to the
-                  next one instead of being re-added by hand. */}
-              {remainingCount > 0 && nextWeekId && (
+              {/* Extras that didn't get bought this week can follow along to
+                  the next one instead of being re-added by hand. */}
+              {movableCount > 0 && nextWeekId && (
                 <Button
                   onClick={() => setConfirmingMove(true)}
                   variant="secondary"
@@ -330,7 +322,7 @@ export default function ShoppingList() {
       <MoveToNextWeekDialog
         open={confirmingMove}
         onOpenChange={setConfirmingMove}
-        itemCount={remainingCount}
+        itemCount={movableCount}
         nextWeekLabel={nextWeekId ? formatWeekId(nextWeekId, locale) : ''}
         onConfirm={moveRemaining}
       />

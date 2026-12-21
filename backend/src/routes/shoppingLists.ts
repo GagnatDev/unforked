@@ -15,7 +15,6 @@ import {
   undoShoppingTrip,
 } from "../service/shoppingListTrips.js";
 import { addManualItems } from "../service/shoppingListWrite.js";
-import { carryOverRemainingItems } from "../service/shoppingListCarryOver.js";
 import { requireUuidParam, validateBody } from "../middleware/validate.js";
 import { IngredientCategoryRepository } from "../storage/ingredientCategoryRepository.js";
 import { ShoppingListRepository } from "../storage/shoppingListRepository.js";
@@ -62,18 +61,6 @@ const completeTripSchema = z.object({
 const tripCostPatchSchema = z.object({
   // null clears a recorded amount.
   totalCost: tripCostSchema.nullable(),
-});
-
-const carryOverSchema = z.object({
-  // Client-minted move id + time (offline-first), like a trip's.
-  id: z.string().uuid().optional(),
-  movedAt: z.string().datetime({ offset: true }).optional(),
-  // The items the member saw as remaining, each with its id on next week's
-  // list. Omitted: move everything unchecked.
-  items: z
-    .array(z.object({ sourceId: z.string().uuid(), id: z.string().uuid() }))
-    .max(1000)
-    .optional(),
 });
 
 const addItemSchema = z.object({
@@ -324,49 +311,6 @@ export function shoppingListRoutes(db: Db): Router {
     res.status(outcome.status === "ok" && outcome.trip ? 201 : 200).json({
       ...outcome.doc,
       version: outcome.version,
-    });
-  });
-
-  // "Move remaining to next week": what is still unchecked leaves this week's
-  // list and is added to next week's as manual items — see
-  // service/shoppingListCarryOver. Both weeks get a change event.
-  router.post("/shopping-lists/carry-overs", validateBody(carryOverSchema), async (req, res) => {
-    const { user, familyId } = await requireUserAndFamily(users, req);
-    const weekId = resolveWeek(req.query.week);
-    const body = req.body as z.infer<typeof carryOverSchema>;
-
-    const outcome = await carryOverRemainingItems(db, familyId, weekId, body, user);
-    if (outcome.status === "notFound") {
-      res.status(404).json({ error: "Shopping list not found" });
-      return;
-    }
-    if (outcome.status === "ok") {
-      const actor = userActor(user);
-      publishShoppingListEvent(
-        { type: "shopping-list.changed", familyId, week: weekId, version: outcome.version, actor },
-        { status: outcome.listStatus, approvedBy: outcome.approvedBy },
-      );
-      if (outcome.target.added > 0) {
-        publishShoppingListEvent(
-          {
-            type: "shopping-list.changed",
-            familyId,
-            week: outcome.toWeek,
-            version: outcome.target.version,
-            actor,
-          },
-          {
-            status: outcome.target.status,
-            approvedBy: outcome.target.approvedBy,
-            itemsAdded: outcome.target.added,
-          },
-        );
-      }
-    }
-    res.status(outcome.status === "ok" ? 201 : 200).json({
-      ...outcome.doc,
-      version: outcome.version,
-      toWeek: outcome.toWeek,
     });
   });
 

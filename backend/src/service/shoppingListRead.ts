@@ -52,7 +52,7 @@ export async function loadSyncedShoppingList(
     // can't slip between reading the history and regenerating the open list.
     const aggregate = plan
       ? buildAggregatedShoppingItems(plan, recipeById, {
-          bought: boughtSourceKeys(row?.doc.trips, row?.doc.carryOvers),
+          bought: boughtSourceKeys(row?.doc.trips),
         })
       : [];
     const merged = syncShoppingListDoc(row?.doc, aggregate, overrides, weekId);

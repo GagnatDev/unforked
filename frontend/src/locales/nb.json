@@ -237,17 +237,14 @@
       "skip": "Hopp over",
       "confirm": "Avslutt handleturen"
     },
-    "movedToNextWeek_one": "{{count}} flyttet til neste uke",
-    "movedToNextWeek_other": "{{count}} flyttet til neste uke",
-    "moveRemaining": "Flytt resten til neste uke",
+    "moveRemaining": "Flytt resten av ekstravarene til neste uke",
     "movedNotice_one": "Flyttet {{count}} vare til handlelisten for {{week}}.",
     "movedNotice_other": "Flyttet {{count}} varer til handlelisten for {{week}}.",
     "openNextWeek": "Åpne neste uke",
-    "allMoved": "Alt som var igjen på listen er flyttet til neste uke. Planlegg flere middager i <1>Ukemeny</1>, eller legg til en vare nedenfor.",
     "moveDialog": {
-      "title": "Flytt resten til neste uke",
-      "description_one": "{{count}} vare som ikke er i handlekurven flyttes til handlelisten for {{week}}. Den fjernes fra denne ukens liste.",
-      "description_other": "{{count}} varer som ikke er i handlekurven flyttes til handlelisten for {{week}}. De fjernes fra denne ukens liste.",
+      "title": "Flytt resten av ekstravarene til neste uke",
+      "description_one": "{{count}} vare du har lagt til som ikke er i handlekurven flyttes til handlelisten for {{week}}. Ingredienser til denne ukens middager blir værende.",
+      "description_other": "{{count}} varer du har lagt til som ikke er i handlekurven flyttes til handlelisten for {{week}}. Ingredienser til denne ukens middager blir værende.",
       "cancel": "Avbryt",
       "confirm_one": "Flytt {{count}} vare",
       "confirm_other": "Flytt {{count}} varer"

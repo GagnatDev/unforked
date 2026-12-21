@@ -10,7 +10,6 @@ import {
   type OutboxOp,
   putOutboxOp,
   type RecipeUpdatePayload,
-  type ShoppingCarryOverPayload,
   type ShoppingItemCreatePayload,
   type ShoppingItemUpdatePayload,
   type ShoppingStatusPayload,
@@ -425,43 +424,6 @@ async function sendShoppingTripOp(op: OutboxOp): Promise<SendResult> {
   return { ok: false, retry: 'key', message: 'conflict' }
 }
 
-// --- move remaining to next week ---
-
-/**
- * Push a "Move remaining to next week" (POST, idempotent on the client-minted
- * move id). It carries no version precondition: the items are named
- * explicitly and the server only moves those still unchecked on the list, so
- * a concurrent edit can't be clobbered. A `404` means the week has no list
- * any more — nothing to move.
- */
-async function sendShoppingCarryOverOp(op: OutboxOp): Promise<SendResult> {
-  const { weekId, toWeekId, movedAt, items } = op.payload as ShoppingCarryOverPayload
-  const body = {
-    id: op.key,
-    movedAt,
-    items: items.map(({ sourceId, item }) => ({ sourceId, id: item.id })),
-  }
-  let res: Response
-  try {
-    res = await fetch(`${base}/api/shopping-lists/carry-overs${weekQuery(weekId)}`, {
-      method: 'POST',
-      headers: headers(op),
-      body: JSON.stringify(body),
-    })
-  } catch {
-    return { ok: false, retry: 'queue', message: 'network unreachable' }
-  }
-  if (res.ok) {
-    const server = (await res.json().catch(() => null)) as { version?: number } | null
-    if (server?.version !== undefined) shoppingVersions.set(weekId, server.version)
-    noteShoppingFlush(weekId, server?.version)
-    noteShoppingFlush(toWeekId)
-    return { ok: true }
-  }
-  if (res.status === 404) return { ok: true }
-  return classifyFailure(res.status, await res.text().catch(() => ''))
-}
-
 async function sendOp(op: OutboxOp): Promise<SendResult> {
   switch (op.entity) {
     case 'recipe':
@@ -474,8 +436,6 @@ async function sendOp(op: OutboxOp): Promise<SendResult> {
       return sendShoppingStatusOp(op)
     case 'shoppingTrip':
       return sendShoppingTripOp(op)
-    case 'shoppingCarryOver':
-      return sendShoppingCarryOverOp(op)
     default:
       return { ok: false, retry: 'park', message: `unsupported entity: ${op.entity as string}` }
   }
@@ -525,25 +485,20 @@ const drainPushed = new Set<string>()
  * items, bumps list versions and records trips, so the view the write touched
  * is worth refreshing once it lands. Nothing else is.
  */
-function pulledAfterPush(op: OutboxOp): string[] {
+function pulledAfterPush(op: OutboxOp): string | null {
   switch (op.entity) {
     case 'recipe':
-      return ['recipes']
+      return 'recipes'
     case 'mealPlan':
-      return [`mealPlan:${op.key}`]
+      return `mealPlan:${op.key}`
     case 'shoppingItem':
     case 'shoppingStatus':
     case 'shoppingTrip': {
       const { weekId } = (op.payload ?? {}) as { weekId?: string }
-      return weekId ? [`shopping:${weekId}`] : []
-    }
-    case 'shoppingCarryOver': {
-      // One move, two lists: both weeks changed on the server.
-      const { weekId, toWeekId } = op.payload as ShoppingCarryOverPayload
-      return [`shopping:${weekId}`, `shopping:${toWeekId}`]
+      return weekId ? `shopping:${weekId}` : null
     }
     default:
-      return []
+      return null
   }
 }
 
@@ -570,7 +525,8 @@ async function drainOnce(): Promise<{ retryLater: boolean }> {
     check()
     if (result.ok) {
       await deleteOutboxOp(op.seq!, check)
-      for (const pulled of pulledAfterPush(op)) drainPushed.add(pulled)
+      const pulled = pulledAfterPush(op)
+      if (pulled) drainPushed.add(pulled)
       continue
     }
 

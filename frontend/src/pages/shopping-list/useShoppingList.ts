@@ -4,10 +4,10 @@ import { getLocalShoppingList } from '@/local/db'
 import {
   addShoppingItem,
   approveShoppingList,
-  carryOverRemainingItems,
   completeShoppingTrip,
   deleteShoppingItem,
   markShoppingListReady,
+  moveRemainingManualItems,
   patchShoppingItem,
   reopenShoppingList,
   setShoppingTripCost,
@@ -17,21 +17,13 @@ import { pullShoppingList } from '@/local/pullDemand'
 import { useBackgroundPull } from '@/local/useBackgroundPull'
 import { useLocal } from '@/local/useLocal'
 import { shiftWeekId } from '@/lib/week-id'
-import type {
-  ShoppingCarryOver,
-  ShoppingCategory,
-  ShoppingListEntry,
-  ShoppingListStatus,
-  ShoppingTrip,
-} from '@/types'
+import type { ShoppingCategory, ShoppingListEntry, ShoppingListStatus, ShoppingTrip } from '@/types'
 
 export type UseShoppingListResult = {
   /** The open list: what is still to buy this week. */
   items: ShoppingListEntry[] | null
   /** Completed trips this week, oldest first. */
   trips: ShoppingTrip[]
-  /** Remaining items moved on to next week, oldest first. */
-  carryOvers: ShoppingCarryOver[]
   /** The week after this one: where "Move remaining to next week" puts items. */
   nextWeekId: string | null
   loading: boolean
@@ -65,8 +57,8 @@ export type UseShoppingListResult = {
   /** Record (or clear, with null) what a completed trip cost, in kroner. */
   setTripCost: (tripId: string, totalCost: number | null) => void
   /**
-   * Move every unchecked item to next week's list (as manual items). Resolves
-   * to how many items moved.
+   * Move every unchecked manual item to next week's list. Resolves to how
+   * many items moved.
    */
   moveRemainingToNextWeek: () => Promise<number>
 }
@@ -177,14 +169,13 @@ export function useShoppingList(weekId: string): UseShoppingListResult {
 
   const nextWeekId = shiftWeekId(weekId, 1)
   const moveRemainingToNextWeek = useCallback(async (): Promise<number> => {
-    if (!user || !nextWeekId) return 0
-    return carryOverRemainingItems(weekId, nextWeekId, { id: user.id, email: user.email })
-  }, [user, weekId, nextWeekId])
+    if (!nextWeekId) return 0
+    return moveRemainingManualItems(weekId, nextWeekId)
+  }, [weekId, nextWeekId])
 
   return {
     items,
     trips: doc?.trips ?? EMPTY_TRIPS,
-    carryOvers: doc?.carryOvers ?? EMPTY_CARRY_OVERS,
     nextWeekId,
     loading,
     error,
@@ -211,4 +202,3 @@ export function useShoppingList(weekId: string): UseShoppingListResult {
 }
 
 const EMPTY_TRIPS: ShoppingTrip[] = []
-const EMPTY_CARRY_OVERS: ShoppingCarryOver[] = []

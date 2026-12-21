@@ -1,6 +1,6 @@
 import { normalizeIngredientName } from "./ingredientCategories.js";
 import { normalizeUnit } from "./unitConversion.js";
-import type { ItemSource, ShoppingCarryOver, ShoppingTrip } from "./types.js";
+import type { ItemSource, ShoppingTrip } from "./types.js";
 
 /** True when a quantity string parses as a finite number (matches the aggregator). */
 export function isNumericQuantity(quantity: string): boolean {
@@ -37,16 +37,10 @@ export function boughtSourceKey(itemKey: string, source: ItemSource): string {
  * bought for Monday stays bought even when Wednesday later needs the same
  * ingredient (only Wednesday's share reappears), and swapping Monday's recipe
  * after the trip brings the new recipe's ingredients back onto the open list.
- * Contributions moved on to next week (`carryOvers`) count as settled too.
  */
-export function boughtSourceKeys(
-  trips: readonly ShoppingTrip[] | undefined,
-  carryOvers: readonly ShoppingCarryOver[] = [],
-): ReadonlySet<string> {
+export function boughtSourceKeys(trips: readonly ShoppingTrip[] | undefined): ReadonlySet<string> {
   const keys = new Set<string>();
-  // Items moved on to next week are settled for this week just like bought
-  // ones: they are on next week's list now, so they must not regenerate here.
-  for (const trip of [...(trips ?? []), ...carryOvers]) {
+  for (const trip of trips ?? []) {
     for (const item of trip.items) {
       if (item.manual || !item.sources) continue;
       const key = shoppingItemKey(item);

@@ -14,9 +14,9 @@ import {
 } from './db'
 import { __resetCrossTabForTests, startLeaderElection } from './crossTab'
 import {
-  carryOverRemainingItems,
   createRecipe,
   deleteRecipe,
+  moveRemainingManualItems,
   saveMealPlan,
   updateRecipe,
 } from './mutations'
@@ -765,63 +765,49 @@ describe('drainOutbox — shopping trips ("Shopping done" / undo)', () => {
   })
 })
 
-describe('move remaining to next week', () => {
-  const item = (id: string, name: string, checked = false) => ({
+describe('move remaining extras to next week', () => {
+  const item = (id: string, name: string, extra: { checked?: boolean; manual?: boolean } = {}) => ({
     id,
     name,
-    quantity: '1',
-    unit: '',
+    quantity: '2',
+    unit: 'pk',
     recipeIds: [],
-    category: 'other' as const,
-    checked,
-    manual: false,
+    category: 'pantry' as const,
+    checked: false,
+    manual: true,
+    ...extra,
   })
 
-  it('moves the unchecked items between both local lists offline and POSTs one op when back online', async () => {
+  it('moves only unchecked manual items, offline, as an add next week and a delete here', async () => {
     fetchMock.mockRejectedValue(new TypeError('offline'))
     await putLocalShoppingList('2026-W28', {
       weekIdentifier: '2026-W28',
-      items: [item('milk', 'Milk'), item('jam', 'Jam', true)],
+      items: [
+        item('coffee', 'Coffee'),
+        item('jam', 'Jam', { checked: true }),
+        item('milk', 'Milk', { manual: false }),
+      ],
     })
 
-    const moved = await carryOverRemainingItems('2026-W28', '2026-W29', {
-      id: 'user-1',
-      email: 'ann@example.com',
-    })
+    expect(await moveRemainingManualItems('2026-W28', '2026-W29')).toBe(1)
 
-    expect(moved).toBe(1)
-    const thisWeek = await getLocalShoppingList('2026-W28')
-    expect(thisWeek?.items.map((i) => i.id)).toEqual(['jam'])
-    expect(thisWeek?.carryOvers?.[0]).toMatchObject({ toWeek: '2026-W29', items: [{ id: 'milk' }] })
+    expect((await getLocalShoppingList('2026-W28'))?.items.map((i) => i.id)).toEqual(['jam', 'milk'])
     const nextWeek = await getLocalShoppingList('2026-W29')
     expect(nextWeek?.items).toHaveLength(1)
-    expect(nextWeek?.items[0]).toMatchObject({ name: 'Milk', manual: true, checked: false })
-    const ops = await listOutboxOps()
-    expect(ops).toHaveLength(1)
-    expect(ops[0]).toMatchObject({ entity: 'shoppingCarryOver', type: 'create' })
+    expect(nextWeek?.items[0]).toMatchObject({ name: 'Coffee', quantity: '2', unit: 'pk', manual: true })
+    expect(nextWeek?.items[0].id).not.toBe('coffee')
 
     // Let the write's own (offline) kick finish before coming back online.
     await drainOutbox()
-    expect(await listOutboxOps()).toHaveLength(1)
     fetchMock.mockReset()
-    fetchMock.mockResolvedValue(res(201, '{"weekIdentifier":"2026-W28","items":[],"version":4}'))
+    fetchMock.mockResolvedValue(res(201, '{}'))
     await drainOutbox()
 
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('/api/shopping-lists/carry-overs?week=2026-W28')
-    expect(JSON.parse(init.body)).toEqual({
-      id: ops[0].key,
-      movedAt: (ops[0].payload as { movedAt: string }).movedAt,
-      items: [{ sourceId: 'milk', id: nextWeek!.items[0].id }],
-    })
-    expect(await listOutboxOps()).toHaveLength(0)
-    expect(noteShoppingFlushMock).toHaveBeenCalledWith('2026-W28', 4)
-    expect(noteShoppingFlushMock).toHaveBeenCalledWith('2026-W29')
-  })
-
-  it('queues nothing when everything is already in the cart', async () => {
-    await putLocalShoppingList('2026-W28', { weekIdentifier: '2026-W28', items: [item('jam', 'Jam', true)] })
-    expect(await carryOverRemainingItems('2026-W28', '2026-W29', { id: 'u', email: 'e' })).toBe(0)
+    const calls = fetchMock.mock.calls.map(([url, init]) => [init.method, url])
+    expect(calls).toEqual([
+      ['POST', '/api/shopping-lists/items?week=2026-W29'],
+      ['DELETE', '/api/shopping-lists/items/coffee?week=2026-W28'],
+    ])
     expect(await listOutboxOps()).toHaveLength(0)
   })
 })

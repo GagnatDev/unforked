@@ -237,17 +237,14 @@
       "skip": "Skip",
       "confirm": "Finish trip"
     },
-    "movedToNextWeek_one": "{{count}} moved to next week",
-    "movedToNextWeek_other": "{{count}} moved to next week",
-    "moveRemaining": "Move remaining to next week",
+    "moveRemaining": "Move remaining extras to next week",
     "movedNotice_one": "Moved {{count}} item to the list for {{week}}.",
     "movedNotice_other": "Moved {{count}} items to the list for {{week}}.",
     "openNextWeek": "Open next week",
-    "allMoved": "Everything left on the list was moved to next week. Plan more dinners in <1>Weekly menu</1>, or add an item below.",
     "moveDialog": {
-      "title": "Move remaining to next week",
-      "description_one": "{{count}} item that isn't in the cart moves to the list for {{week}}. It is taken off this week's list.",
-      "description_other": "{{count}} items that aren't in the cart move to the list for {{week}}. They are taken off this week's list.",
+      "title": "Move remaining extras to next week",
+      "description_one": "{{count}} item you added that isn't in the cart moves to the list for {{week}}. Ingredients from this week's dinners stay.",
+      "description_other": "{{count}} items you added that aren't in the cart move to the list for {{week}}. Ingredients from this week's dinners stay.",
       "cancel": "Cancel",
       "confirm_one": "Move {{count}} item",
       "confirm_other": "Move {{count}} items"

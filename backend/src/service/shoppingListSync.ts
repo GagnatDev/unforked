@@ -52,8 +52,7 @@ export function syncShoppingListDoc(
 /**
  * The fields carried verbatim across a sync: the approved / ready state
  * (design #104 D4) and the completed trips. Regenerating items from the meal
- * plan must never drop or alter the trip state, the shopping history or the
- * record of items moved on to next week. Fields
+ * plan must never drop or alter the trip state or the shopping history. Fields
  * are copied only when present so a legacy doc (or an open list with no trips)
  * stays byte-identical to its pre-sync shape.
  */
@@ -70,7 +69,6 @@ function carriedFields(
   if (previous.readyByEmail !== undefined) copied.readyByEmail = previous.readyByEmail;
   if (previous.readyAt !== undefined) copied.readyAt = previous.readyAt;
   if (previous.trips !== undefined) copied.trips = previous.trips;
-  if (previous.carryOvers !== undefined) copied.carryOvers = previous.carryOvers;
   return copied;
 }
 

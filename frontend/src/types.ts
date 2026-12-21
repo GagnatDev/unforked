@@ -109,21 +109,6 @@ export interface ShoppingTrip {
   totalCost?: number
 }
 
-/**
- * Items left on a week's list that a member moved on to the following week's
- * list. They live on there as manual items; here the record keeps them from
- * regenerating from the plan.
- */
-export interface ShoppingCarryOver {
-  id: string
-  movedAt: string
-  movedBy: string
-  movedByEmail: string
-  /** The week id the items went to. */
-  toWeek: string
-  items: ShoppingListEntry[]
-}
-
 /** A completed trip as the Insights summary receives it — who, when, how much. */
 export interface InsightsTrip {
   id: string
@@ -177,8 +162,6 @@ export interface PersistedShoppingListDoc {
   readyAt?: string
   /** Completed trips this week, oldest first. */
   trips?: ShoppingTrip[]
-  /** Remaining items moved on to next week, oldest first. */
-  carryOvers?: ShoppingCarryOver[]
 }
 
 /** A machine-API key as listed by GET /api/api-keys (never the secret itself). */

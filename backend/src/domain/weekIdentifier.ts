@@ -24,25 +24,3 @@ export function resolveWeekAlias(raw: string, now: Date = new Date()): string | 
   if (raw === "next") return nextWeekIdentifier(now);
   return WEEK_IDENTIFIER_PATTERN.test(raw) ? raw : null;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * The week identifier `weeks` weeks after `weekId` (negative moves back), or
- * null when `weekId` is not a real ISO week. Stepping goes via the week's
- * Monday, so year and 52/53-week boundaries come out right.
- */
-export function shiftWeekIdentifier(weekId: string, weeks: number): string | null {
-  if (!WEEK_IDENTIFIER_PATTERN.test(weekId)) return null;
-  const year = Number(weekId.slice(0, 4));
-  const week = Number(weekId.slice(6));
-  if (week < 1 || week > 53) return null;
-  // 4 January is always in ISO week 1; its Monday anchors the year's weeks.
-  const jan4 = new Date(Date.UTC(year, 0, 4));
-  const mondayOfWeek1 = Date.UTC(year, 0, 4 - ((jan4.getUTCDay() + 6) % 7));
-  // Noon UTC keeps it on Monday in any server time zone date-fns reads it in.
-  const monday = new Date(mondayOfWeek1 + (week - 1) * 7 * DAY_MS + DAY_MS / 2);
-  // Week 53 of a 52-week year does not exist.
-  if (currentWeekIdentifier(monday) !== weekId) return null;
-  return currentWeekIdentifier(addWeeks(monday, weeks));
-}

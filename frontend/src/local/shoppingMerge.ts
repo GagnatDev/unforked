@@ -2,7 +2,6 @@ import type { PersistedShoppingListDoc } from '@/types'
 
 import type {
   OutboxOp,
-  ShoppingCarryOverPayload,
   ShoppingItemCreatePayload,
   ShoppingItemDeletePayload,
   ShoppingItemUpdatePayload,
@@ -12,8 +11,6 @@ import type {
 } from './db'
 import {
   approveShoppingDoc,
-  carryOverIntoDoc,
-  carryOverOutOfDoc,
   clearShoppingStatus,
   completeShoppingTripInDoc,
   markShoppingDocReady,
@@ -47,23 +44,6 @@ export function applyShoppingOps(
     : null
 
   for (const op of ops) {
-    if (op.entity === 'shoppingCarryOver') {
-      // A pending move to next week touches two weeks: on this week's pull it
-      // takes the items off again, on next week's it puts them on — the same
-      // as the server does when the op drains.
-      const p = op.payload as ShoppingCarryOverPayload
-      const meta = {
-        id: op.key,
-        toWeek: p.toWeekId,
-        movedAt: p.movedAt,
-        movedBy: p.movedBy,
-        movedByEmail: p.movedByEmail,
-        items: p.items,
-      }
-      if (p.weekId === weekId && doc) doc = carryOverOutOfDoc(doc, meta)
-      else if (p.toWeekId === weekId) doc = carryOverIntoDoc(doc, meta)
-      continue
-    }
     if (op.entity !== 'shoppingItem' && op.entity !== 'shoppingStatus' && op.entity !== 'shoppingTrip') {
       continue
     }

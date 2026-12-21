@@ -1,4 +1,4 @@
-import type { PersistedShoppingListDoc, ShoppingCarryOver, ShoppingListEntry, ShoppingTrip } from '@/types'
+import type { PersistedShoppingListDoc, ShoppingTrip } from '@/types'
 
 /**
  * Pure transforms of a week's shopping-list doc, shared by the optimistic
@@ -118,66 +118,4 @@ export function undoShoppingTripInDoc(
   return remaining.length > 0
     ? { ...rest, items: [...doc.items, ...restored], trips: remaining }
     : { ...rest, items: [...doc.items, ...restored] }
-}
-
-export interface CarryOverMeta {
-  id: string
-  toWeek: string
-  movedAt: string
-  movedBy: string
-  movedByEmail: string
-  /** Each item to move, by its id here, with the manual entry it becomes next week. */
-  items: { sourceId: string; item: ShoppingListEntry }[]
-}
-
-/** What a remaining item becomes on next week's list: an unchecked manual entry. */
-export function nextWeekEntry(item: ShoppingListEntry, id: string): ShoppingListEntry {
-  return {
-    id,
-    name: item.name,
-    quantity: item.quantity,
-    unit: item.unit,
-    recipeIds: [],
-    category: item.category,
-    checked: false,
-    manual: true,
-  }
-}
-
-/**
- * "Move remaining to next week", this week's side: the listed items still on
- * the open list and unchecked (the same rule the server applies when the op
- * drains) leave it and are recorded in `carryOvers`. A move id already
- * recorded, or nothing left to move, leaves the doc alone.
- */
-export function carryOverOutOfDoc(
-  doc: PersistedShoppingListDoc,
-  meta: CarryOverMeta,
-): PersistedShoppingListDoc {
-  if ((doc.carryOvers ?? []).some((c) => c.id === meta.id)) return doc
-  const listed = new Set(meta.items.map((m) => m.sourceId))
-  const moved = doc.items.filter((i) => !i.checked && listed.has(i.id))
-  if (moved.length === 0) return doc
-  const movedIds = new Set(moved.map((i) => i.id))
-  const { items: _items, ...who } = meta
-  const carryOver: ShoppingCarryOver = { ...who, items: moved }
-  return {
-    ...doc,
-    items: doc.items.filter((i) => !movedIds.has(i.id)),
-    carryOvers: [...(doc.carryOvers ?? []), carryOver],
-  }
-}
-
-/**
- * "Move remaining to next week", next week's side: the moved items appear as
- * manual entries. Entries next week already holds by id are not duplicated.
- */
-export function carryOverIntoDoc(
-  doc: PersistedShoppingListDoc | null,
-  meta: CarryOverMeta,
-): PersistedShoppingListDoc | null {
-  const base = doc ?? { weekIdentifier: meta.toWeek, items: [] }
-  const present = new Set(base.items.map((i) => i.id))
-  const added = meta.items.map((m) => m.item).filter((item) => !present.has(item.id))
-  return added.length > 0 ? { ...base, items: [...base.items, ...added] } : doc
 }

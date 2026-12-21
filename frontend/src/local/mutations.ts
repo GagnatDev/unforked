@@ -10,23 +10,17 @@ import {
   mutateLocalShoppingList,
   type OutboxOp,
   type OutboxOpType,
-  type ShoppingCarryOverPayload,
   type ShoppingItemPatch,
   type ShoppingTripCompletePayload,
   type ShoppingTripCostPayload,
   writeRecipeRevision,
-  writeShoppingCarryOver,
 } from './db'
 import { kickOutboxSync } from './outboxSync'
 import {
   approveShoppingDoc,
-  carryOverIntoDoc,
-  carryOverOutOfDoc,
-  type CarryOverMeta,
   clearShoppingStatus,
   completeShoppingTripInDoc,
   markShoppingDocReady,
-  nextWeekEntry,
   setShoppingTripCostInDoc,
   type TripMeta,
   undoShoppingTripInDoc,
@@ -367,56 +361,33 @@ export async function undoShoppingTrip(weekId: string, tripId: string): Promise<
   kickOutboxSync()
 }
 
-// --- move remaining to next week ---
+// --- move remaining manual items to next week ---
 
 /**
- * "Move remaining to next week": every unchecked item on `weekId`'s list
- * leaves it and is added to `toWeekId`'s list as a manual item, optimistically
- * on both lists and offline-safe. Each moved item's id on next week's list is
- * minted here, so the optimistic copy matches what the server stores. Returns
- * how many items moved (0 when nothing was left to move; nothing is queued).
+ * "Move remaining to next week": every unchecked *manual* item on `weekId`'s
+ * list is added to `toWeekId`'s list and removed from this one. It is built
+ * from the ordinary item ops (a create on next week, then a delete here), so
+ * it works offline and drains like any other add or delete. Recipe-derived
+ * items stay: they belong to this week's planned meals and would be
+ * regenerated from the plan anyway. Returns how many items moved.
  */
-export async function carryOverRemainingItems(
-  weekId: string,
-  toWeekId: string,
-  mover: { id: string; email: string },
-): Promise<number> {
-  const from = await getLocalShoppingList(weekId)
-  const remaining = from?.items.filter((i) => !i.checked) ?? []
-  if (remaining.length === 0) return 0
-  const meta: CarryOverMeta = {
-    id: uuid(),
-    toWeek: toWeekId,
-    movedAt: new Date().toISOString(),
-    movedBy: mover.id,
-    movedByEmail: mover.email,
-    items: remaining.map((item) => ({ sourceId: item.id, item: nextWeekEntry(item, uuid()) })),
+export async function moveRemainingManualItems(weekId: string, toWeekId: string): Promise<number> {
+  const remaining =
+    (await getLocalShoppingList(weekId))?.items.filter((i) => i.manual && !i.checked) ?? []
+  for (const source of remaining) {
+    const item: ShoppingListEntry = { ...source, id: uuid(), checked: false }
+    await mutateLocalShoppingList(
+      toWeekId,
+      (doc) =>
+        doc ? { ...doc, items: [...doc.items, item] } : { weekIdentifier: toWeekId, items: [item] },
+      shoppingItemOp('create', item.id, { weekId: toWeekId, item }),
+    )
+    await mutateLocalShoppingList(
+      weekId,
+      (doc) => (doc ? { ...doc, items: doc.items.filter((i) => i.id !== source.id) } : doc),
+      shoppingItemOp('delete', source.id, { weekId }),
+    )
   }
-  const payload: ShoppingCarryOverPayload = {
-    weekId,
-    toWeekId,
-    movedAt: meta.movedAt,
-    movedBy: meta.movedBy,
-    movedByEmail: meta.movedByEmail,
-    items: meta.items,
-  }
-  await writeShoppingCarryOver(
-    weekId,
-    toWeekId,
-    (fromDoc, toDoc) => ({
-      from: fromDoc ? carryOverOutOfDoc(fromDoc, meta) : fromDoc,
-      to: carryOverIntoDoc(toDoc, meta),
-    }),
-    {
-      opId: uuid(),
-      entity: 'shoppingCarryOver',
-      type: 'create',
-      key: meta.id,
-      payload,
-      createdAt: Date.now(),
-      attempts: 0,
-    },
-  )
-  kickOutboxSync()
+  if (remaining.length > 0) kickOutboxSync()
   return remaining.length
 }

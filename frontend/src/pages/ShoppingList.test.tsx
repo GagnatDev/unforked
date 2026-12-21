@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
-import type { ShoppingCarryOver, ShoppingListEntry, ShoppingTrip } from '@/types'
+import type { ShoppingListEntry, ShoppingTrip } from '@/types'
 
 const mocks = vi.hoisted(() => ({ useShoppingList: vi.fn(), useShoppingWeek: vi.fn() }))
 
@@ -62,14 +62,12 @@ function renderPage(
     readyByEmail: string | null
     readyAt: string | null
     trips: ShoppingTrip[]
-    carryOvers: ShoppingCarryOver[]
   }> = {},
 ) {
   mocks.useShoppingWeek.mockReturnValue({ weekId: '2026-W28', resolving })
   mocks.useShoppingList.mockReturnValue({
     items,
     trips: [],
-    carryOvers: [],
     nextWeekId: '2026-W29',
     loading: false,
     error: null,
@@ -377,17 +375,20 @@ describe('ShoppingList hide-checked toggle', () => {
 })
 
 describe('ShoppingList move remaining to next week', () => {
-  it('moves only after confirming, then offers to open next week', async () => {
+  it('moves the unchecked manual items only after confirming, then offers to open next week', async () => {
     actions.moveRemainingToNextWeek.mockResolvedValue(2)
     renderPage([
-      entry({ id: 'milk', name: 'Milk' }),
-      entry({ id: 'eggs', name: 'Eggs' }),
-      entry({ id: 'jam', name: 'Jam', checked: true }),
+      entry({ id: 'coffee', name: 'Coffee', manual: true }),
+      entry({ id: 'soap', name: 'Soap', manual: true }),
+      entry({ id: 'jam', name: 'Jam', manual: true, checked: true }),
+      entry({ id: 'milk', name: 'Milk', manual: false }),
     ])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Move remaining to next week' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move remaining extras to next week' }))
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText(/2 items that aren't in the cart move to the list for Week 29, 2026/)).toBeTruthy()
+    expect(
+      within(dialog).getByText(/2 items you added that aren't in the cart move to the list for Week 29, 2026/),
+    ).toBeTruthy()
     expect(actions.moveRemainingToNextWeek).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move 2 items' }))
 
@@ -398,25 +399,8 @@ describe('ShoppingList move remaining to next week', () => {
     expect(screen.getByRole('button', { name: 'Open next week' })).toBeTruthy()
   })
 
-  it('is not offered when everything is in the cart', () => {
-    renderPage([entry({ checked: true })])
-    expect(screen.queryByRole('button', { name: 'Move remaining to next week' })).toBeNull()
-  })
-
-  it('says what was moved once the list is empty', () => {
-    renderPage([], false, {
-      carryOvers: [
-        {
-          id: 'move-1',
-          movedAt: '2026-07-12T18:00:00.000Z',
-          movedBy: 'user-1',
-          movedByEmail: 'ann@example.com',
-          toWeek: '2026-W29',
-          items: [entry({ id: 'milk' }), entry({ id: 'eggs', name: 'Eggs' })],
-        },
-      ],
-    })
-    expect(screen.getByText('2 moved to next week')).toBeTruthy()
-    expect(screen.getByText(/Everything left on the list was moved to next week/)).toBeTruthy()
+  it('is not offered when only recipe items or checked items are left', () => {
+    renderPage([entry({ manual: false }), entry({ id: 'jam', manual: true, checked: true })])
+    expect(screen.queryByRole('button', { name: 'Move remaining extras to next week' })).toBeNull()
   })
 })
