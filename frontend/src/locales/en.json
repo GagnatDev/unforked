@@ -236,6 +236,21 @@
       "amountInvalid": "Enter an amount in kroner, e.g. 349 or 349,50.",
       "skip": "Skip",
       "confirm": "Finish trip"
+    },
+    "movedToNextWeek_one": "{{count}} moved to next week",
+    "movedToNextWeek_other": "{{count}} moved to next week",
+    "moveRemaining": "Move remaining to next week",
+    "movedNotice_one": "Moved {{count}} item to the list for {{week}}.",
+    "movedNotice_other": "Moved {{count}} items to the list for {{week}}.",
+    "openNextWeek": "Open next week",
+    "allMoved": "Everything left on the list was moved to next week. Plan more dinners in <1>Weekly menu</1>, or add an item below.",
+    "moveDialog": {
+      "title": "Move remaining to next week",
+      "description_one": "{{count}} item that isn't in the cart moves to the list for {{week}}. It is taken off this week's list.",
+      "description_other": "{{count}} items that aren't in the cart move to the list for {{week}}. They are taken off this week's list.",
+      "cancel": "Cancel",
+      "confirm_one": "Move {{count}} item",
+      "confirm_other": "Move {{count}} items"
     }
   },
   "notifications": {

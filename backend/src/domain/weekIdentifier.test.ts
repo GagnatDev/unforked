@@ -3,6 +3,7 @@ import {
   currentWeekIdentifier,
   nextWeekIdentifier,
   resolveWeekAlias,
+  shiftWeekIdentifier,
 } from "./weekIdentifier.js";
 
 describe("currentWeekIdentifier", () => {
@@ -44,5 +45,21 @@ describe("resolveWeekAlias", () => {
 
   it.each(["tomorrow", "2026-w02", "2026-W2", "26-W02", ""])("rejects %j", (raw) => {
     expect(resolveWeekAlias(raw, now)).toBeNull();
+  });
+});
+
+describe("shiftWeekIdentifier", () => {
+  it.each([
+    ["2026-W51", 1, "2026-W52"],
+    ["2026-W53", 1, "2027-W01"],
+    ["2027-W52", 1, "2028-W01"],
+    ["2027-W01", -1, "2026-W53"],
+    ["2026-W10", 0, "2026-W10"],
+  ])("%s %+d → %s", (week, by, expected) => {
+    expect(shiftWeekIdentifier(week, by)).toBe(expected);
+  });
+
+  it.each(["2027-W53", "2026-W00", "2026-W54", "next", "2026-w02"])("rejects %j", (raw) => {
+    expect(shiftWeekIdentifier(raw, 1)).toBeNull();
   });
 });

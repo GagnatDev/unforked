@@ -10,17 +10,23 @@ import {
   mutateLocalShoppingList,
   type OutboxOp,
   type OutboxOpType,
+  type ShoppingCarryOverPayload,
   type ShoppingItemPatch,
   type ShoppingTripCompletePayload,
   type ShoppingTripCostPayload,
   writeRecipeRevision,
+  writeShoppingCarryOver,
 } from './db'
 import { kickOutboxSync } from './outboxSync'
 import {
   approveShoppingDoc,
+  carryOverIntoDoc,
+  carryOverOutOfDoc,
+  type CarryOverMeta,
   clearShoppingStatus,
   completeShoppingTripInDoc,
   markShoppingDocReady,
+  nextWeekEntry,
   setShoppingTripCostInDoc,
   type TripMeta,
   undoShoppingTripInDoc,
@@ -359,4 +365,58 @@ export async function undoShoppingTrip(weekId: string, tripId: string): Promise<
     attempts: 0,
   })
   kickOutboxSync()
+}
+
+// --- move remaining to next week ---
+
+/**
+ * "Move remaining to next week": every unchecked item on `weekId`'s list
+ * leaves it and is added to `toWeekId`'s list as a manual item, optimistically
+ * on both lists and offline-safe. Each moved item's id on next week's list is
+ * minted here, so the optimistic copy matches what the server stores. Returns
+ * how many items moved (0 when nothing was left to move; nothing is queued).
+ */
+export async function carryOverRemainingItems(
+  weekId: string,
+  toWeekId: string,
+  mover: { id: string; email: string },
+): Promise<number> {
+  const from = await getLocalShoppingList(weekId)
+  const remaining = from?.items.filter((i) => !i.checked) ?? []
+  if (remaining.length === 0) return 0
+  const meta: CarryOverMeta = {
+    id: uuid(),
+    toWeek: toWeekId,
+    movedAt: new Date().toISOString(),
+    movedBy: mover.id,
+    movedByEmail: mover.email,
+    items: remaining.map((item) => ({ sourceId: item.id, item: nextWeekEntry(item, uuid()) })),
+  }
+  const payload: ShoppingCarryOverPayload = {
+    weekId,
+    toWeekId,
+    movedAt: meta.movedAt,
+    movedBy: meta.movedBy,
+    movedByEmail: meta.movedByEmail,
+    items: meta.items,
+  }
+  await writeShoppingCarryOver(
+    weekId,
+    toWeekId,
+    (fromDoc, toDoc) => ({
+      from: fromDoc ? carryOverOutOfDoc(fromDoc, meta) : fromDoc,
+      to: carryOverIntoDoc(toDoc, meta),
+    }),
+    {
+      opId: uuid(),
+      entity: 'shoppingCarryOver',
+      type: 'create',
+      key: meta.id,
+      payload,
+      createdAt: Date.now(),
+      attempts: 0,
+    },
+  )
+  kickOutboxSync()
+  return remaining.length
 }

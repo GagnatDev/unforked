@@ -154,6 +154,24 @@ export interface ShoppingTrip {
   totalCost?: number;
 }
 
+/**
+ * Items left on a week's open list that a member moved to the following
+ * week's list ("Move remaining to next week"). The moved entries are kept as
+ * they were here: recipe-derived ones carry their `sources`, which the sync
+ * uses (like a trip's) so they don't regenerate on this week's list. On the
+ * target week they live on as manual items.
+ */
+export interface ShoppingCarryOver {
+  id: string;
+  /** ISO timestamp of the move (client-minted for offline moves). */
+  movedAt: string;
+  movedBy: string;
+  movedByEmail: string;
+  /** The weekIdentifier the items went to. */
+  toWeek: string;
+  items: ShoppingListEntry[];
+}
+
 export interface PersistedShoppingListDoc {
   weekIdentifier: string;
   /** The open list: what is still to buy this week. */
@@ -177,6 +195,8 @@ export interface PersistedShoppingListDoc {
   readyAt?: string;
   /** Completed trips this week, oldest first. Absent or empty until the first "Shopping done". */
   trips?: ShoppingTrip[];
+  /** Remaining items moved on to the next week, oldest first. Absent until the first move. */
+  carryOvers?: ShoppingCarryOver[];
 }
 
 export interface UserInfo {

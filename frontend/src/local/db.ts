@@ -34,7 +34,13 @@ type SyncMetaRecord = { key: string; value: unknown }
 // --- durable mutation outbox (offline-first spec A3) ---
 
 /** Domain entities a queued mutation can target. */
-export type OutboxEntity = 'recipe' | 'mealPlan' | 'shoppingItem' | 'shoppingStatus' | 'shoppingTrip'
+export type OutboxEntity =
+  | 'recipe'
+  | 'mealPlan'
+  | 'shoppingItem'
+  | 'shoppingStatus'
+  | 'shoppingTrip'
+  | 'shoppingCarryOver'
 export type OutboxOpType = 'create' | 'update' | 'delete'
 
 /** Fields a shopping-list item PATCH may carry. */
@@ -120,6 +126,23 @@ export interface ShoppingTripCostPayload {
   weekId: string
   /** null clears a recorded amount. */
   totalCost: number | null
+}
+
+/**
+ * "Move remaining to next week" op payload (`create`): the op `key` is the
+ * client-minted move id. Unlike a trip, the items are listed explicitly —
+ * each with the entry it becomes on `toWeekId`'s list, client-minted id
+ * included — so the optimistic copy next week matches what the server stores,
+ * and the one op (which touches two weeks) replays onto pulls of either.
+ */
+export interface ShoppingCarryOverPayload {
+  weekId: string
+  toWeekId: string
+  movedAt: string
+  movedBy: string
+  movedByEmail: string
+  /** Each item by its id here, with the manual entry (and id) it becomes next week. */
+  items: { sourceId: string; item: ShoppingListEntry }[]
 }
 
 /**
@@ -484,7 +507,12 @@ const weekRevisionKey = (store: WeekStore, week: string) => `${WEEK_REVISION_PRE
 function weekOps(ops: OutboxOp[], store: WeekStore, week: string): OutboxOp[] {
   return ops.filter(op => store === 'mealPlans'
     ? op.entity === 'mealPlan' && op.key === week
-    : op.entity.startsWith('shopping') && (op.payload as { weekId?: string })?.weekId === week)
+    : op.entity.startsWith('shopping') && opTouchesWeek(op, week))
+}
+/** A shopping op's week, plus the target week of a move to next week. */
+function opTouchesWeek(op: OutboxOp, week: string): boolean {
+  const payload = op.payload as { weekId?: string; toWeekId?: string } | undefined
+  return payload?.weekId === week || (op.entity === 'shoppingCarryOver' && payload?.toWeekId === week)
 }
 export interface WeekPullGuard { generation: number; pendingIds: string[] }
 export async function beginWeekPull(store: WeekStore, week: string): Promise<WeekPullGuard> {
@@ -669,6 +697,38 @@ export async function mutateLocalShoppingList(
     const next = mutate(current ?? null)
     if (next != null) store.put(next, weekId)
     if (op) await queueWeekMutation(tx, 'shoppingLists', weekId, { ...op, baseVersion: current?.version })
+  })
+}
+
+/**
+ * Apply a move to next week to both weeks' local lists and queue its one op,
+ * in a single transaction so the items are never shown on both lists or
+ * neither. Both weeks' revisions are bumped, so an older pull of either can't
+ * put its pre-move snapshot back.
+ */
+export async function writeShoppingCarryOver(
+  fromWeek: string,
+  toWeek: string,
+  mutate: (
+    from: PersistedShoppingListDoc | null,
+    to: PersistedShoppingListDoc | null,
+  ) => { from: PersistedShoppingListDoc | null; to: PersistedShoppingListDoc | null },
+  op: OutboxOp,
+): Promise<void> {
+  await writeTx(['shoppingLists', 'outbox', 'syncMeta'], async (tx) => {
+    const store = tx.objectStore('shoppingLists')
+    const [from, to] = await Promise.all([
+      promisifyRequest<PersistedShoppingListDoc | undefined>(store.get(fromWeek)),
+      promisifyRequest<PersistedShoppingListDoc | undefined>(store.get(toWeek)),
+    ])
+    const next = mutate(from ?? null, to ?? null)
+    if (next.from != null) store.put(next.from, fromWeek)
+    if (next.to != null) store.put(next.to, toWeek)
+    const meta = tx.objectStore('syncMeta')
+    const key = weekRevisionKey('shoppingLists', toWeek)
+    const current = await promisifyRequest<SyncMetaRecord | undefined>(meta.get(key))
+    meta.put({ key, value: ((current?.value as number) ?? 0) + 1 })
+    await queueWeekMutation(tx, 'shoppingLists', fromWeek, { ...op, baseVersion: from?.version })
   })
 }
 

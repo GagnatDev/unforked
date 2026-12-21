@@ -283,3 +283,34 @@ describe('applyShoppingOps — ready state and trips', () => {
     expect('totalCost' in cleared!.trips![0]).toBe(false)
   })
 })
+
+describe('applyShoppingOps — move remaining to next week', () => {
+  const nextWeek = '2026-W29'
+  const moved = entry({ id: 'next-1', manual: true, recipeIds: [] })
+  const carryOver = op({
+    entity: 'shoppingCarryOver',
+    type: 'create',
+    key: 'move-1',
+    payload: {
+      weekId: week,
+      toWeekId: nextWeek,
+      movedAt: '2026-07-12T18:00:00.000Z',
+      movedBy: 'user-1',
+      movedByEmail: 'ann@example.com',
+      items: [{ sourceId: 'srv-1', item: moved }],
+    },
+  })
+
+  it('keeps the moved item off this week until the move drains', () => {
+    const merged = applyShoppingOps(doc([entry({})]), [carryOver], week)
+    expect(merged?.items).toEqual([])
+    expect(merged?.carryOvers?.[0]).toMatchObject({ id: 'move-1', toWeek: nextWeek })
+  })
+
+  it('keeps the moved item on next week until the move drains', () => {
+    const merged = applyShoppingOps(null, [carryOver], nextWeek)
+    expect(merged?.items).toEqual([moved])
+    const already = applyShoppingOps({ weekIdentifier: nextWeek, items: [moved] }, [carryOver], nextWeek)
+    expect(already?.items).toEqual([moved])
+  })
+})

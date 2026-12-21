@@ -1286,3 +1286,145 @@ describe("POST /api/shopping-lists/status — ready", () => {
     }
   });
 });
+
+describe("POST /api/shopping-lists/carry-overs — move remaining items to next week", () => {
+  async function moveRemaining(
+    body: { id?: string; movedAt?: string; items?: { sourceId: string; id: string }[] } = {},
+    weekId = week,
+  ): Promise<request.Response> {
+    return withAuth(request(app).post(`/api/shopping-lists/carry-overs?week=${weekId}`), token).send(
+      body,
+    );
+  }
+
+  async function addManual(name: string, weekId = week): Promise<ShoppingListEntry> {
+    const res = await withAuth(request(app).post(`/api/shopping-lists/items?week=${weekId}`), token)
+      .send({ name })
+      .expect(201);
+    return res.body as ShoppingListEntry;
+  }
+
+  async function setChecked(itemId: string): Promise<void> {
+    await withAuth(request(app).patch(`/api/shopping-lists/items/${itemId}?week=${week}`), token)
+      .send({ checked: true })
+      .expect(200);
+  }
+
+  function names(res: request.Response): string[] {
+    return (res.body.items as ShoppingListEntry[]).map((i) => i.name.toLowerCase()).sort();
+  }
+
+  it("moves unchecked items to next week as manual items and leaves checked ones", async () => {
+    const soup = await createRecipe({
+      name: "Soup",
+      ingredients: [
+        { name: "onion", quantity: "3", unit: "" },
+        { name: "carrot", quantity: "4", unit: "" },
+      ],
+      servings: 4,
+    });
+    await setPlan([{ day: "monday", recipeId: soup, recipeName: "Soup" }]);
+    const coffee = await addManual("Coffee");
+    await addManual("Toothpaste");
+    await setChecked(findItem(await getList(), "onion").id);
+    await setChecked(coffee.id);
+    await withAuth(
+      request(app).patch(
+        `/api/shopping-lists/items/${findItem(await getList(), "carrot").id}?week=${week}`,
+      ),
+      token,
+    )
+      .send({ category: "frozen" })
+      .expect(200);
+
+    const res = await moveRemaining();
+    expect(res.status).toBe(201);
+    expect(res.body.toWeek).toBe(otherWeek);
+    expect(names(res)).toEqual(["coffee", "onion"]);
+    expect(res.body.carryOvers).toHaveLength(1);
+    expect(res.body.carryOvers[0]).toMatchObject({ toWeek: otherWeek, movedByEmail: token.email });
+
+    // The recipe-derived carrot does not come back on this week's next sync.
+    const thisWeek = await getList();
+    expect(names(thisWeek)).toEqual(["coffee", "onion"]);
+
+    const nextWeek = await getList(otherWeek);
+    expect(names(nextWeek)).toEqual(["carrot", "toothpaste"]);
+    expect(findItem(nextWeek, "carrot")).toMatchObject({
+      quantity: "4",
+      category: "frozen",
+      manual: true,
+      checked: false,
+      recipeIds: [],
+    });
+  });
+
+  it("adds to an existing next-week list and stays idempotent on the move id", async () => {
+    await addManual("Milk", otherWeek);
+    const toothpaste = await addManual("Toothpaste");
+    const id = "11111111-1111-4111-8111-111111111111";
+    const nextId = "22222222-2222-4222-8222-222222222222";
+    const body = { id, items: [{ sourceId: toothpaste.id, id: nextId }] };
+
+    expect((await moveRemaining(body)).status).toBe(201);
+    const replay = await moveRemaining(body);
+    expect(replay.status).toBe(200);
+    expect(replay.body.carryOvers).toHaveLength(1);
+
+    const nextWeek = await getList(otherWeek);
+    expect(names(nextWeek)).toEqual(["milk", "toothpaste"]);
+    expect(findItem(nextWeek, "toothpaste").id).toBe(nextId);
+  });
+
+  it("moves only the listed items that are still unchecked", async () => {
+    const coffee = await addManual("Coffee");
+    const tea = await addManual("Tea");
+    const jam = await addManual("Jam");
+    await setChecked(tea.id);
+    const res = await moveRemaining({
+      items: [
+        { sourceId: coffee.id, id: "33333333-3333-4333-8333-333333333333" },
+        { sourceId: tea.id, id: "44444444-4444-4444-8444-444444444444" },
+      ],
+    });
+    expect(res.status).toBe(201);
+    expect(names(res)).toEqual(["jam", "tea"]);
+    expect(names(await getList(otherWeek))).toEqual(["coffee"]);
+    expect(jam.checked).toBe(false);
+  });
+
+  it("is a no-op when nothing is left, 404s without a list, 400s bad input", async () => {
+    expect((await moveRemaining()).status).toBe(404);
+    const coffee = await addManual("Coffee");
+    await setChecked(coffee.id);
+    const noop = await moveRemaining();
+    expect(noop.status).toBe(200);
+    expect(noop.body.carryOvers).toBeUndefined();
+    expect((await getList(otherWeek)).body.items).toEqual([]);
+    expect((await moveRemaining({ id: "nope" })).status).toBe(400);
+    expect((await moveRemaining({ items: [{ sourceId: "x", id: "y" }] })).status).toBe(400);
+  });
+
+  it("crosses the year boundary", async () => {
+    await addManual("Candles", "2026-W53");
+    const res = await moveRemaining({}, "2026-W53");
+    expect(res.body.toWeek).toBe("2027-W01");
+    expect(names(await getList("2027-W01"))).toEqual(["candles"]);
+  });
+
+  it("emits a change event for both weeks", async () => {
+    await addManual("Coffee");
+    const me = await withAuth(request(app).get("/api/auth/me"), token);
+    const events: ShoppingListEvent[] = [];
+    const stop = subscribeFamily(me.body.familyId as string, (evt) => events.push(evt));
+    try {
+      expect((await moveRemaining()).status).toBe(201);
+      expect(events.map((e) => [e.type, e.week])).toEqual([
+        ["shopping-list.changed", week],
+        ["shopping-list.changed", otherWeek],
+      ]);
+    } finally {
+      stop();
+    }
+  });
+});
