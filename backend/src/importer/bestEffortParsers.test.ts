@@ -51,6 +51,15 @@ describe("BestEffortParsers JSON-LD", () => {
     expect(out.ingredients[0]).toEqual({ name: "sugar", quantity: "100", unit: "g" });
   });
 
+  it("skips HowToStep objects with blank or missing text", () => {
+    const html = `<!DOCTYPE html><html><head>
+      <script type="application/ld+json">
+      {"@type":"Recipe","name":"Steps","recipeInstructions":[{"@type":"HowToStep","text":"Chop."},{"@type":"HowToStep","text":"   "},{"@type":"HowToStep"},{"@type":"HowToStep","text":"Serve."}]}
+      </script></head><body></body></html>`;
+    const out = parse(cheerio.load(html), []);
+    expect(out.steps).toEqual(["Chop.", "Serve."]);
+  });
+
   it("pushes warnings when ingredients/instructions are missing", () => {
     const html = `<!DOCTYPE html><html><head>
       <script type="application/ld+json">{"@type":"Recipe","name":"Bare"}</script>
