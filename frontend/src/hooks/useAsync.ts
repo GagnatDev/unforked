@@ -49,6 +49,7 @@ export function useAsync<T>(
   const [error, setError] = useState<string | null>(null)
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the caller-supplied deps array is the contract
   useEffect(() => {
     if (!enabled) {
       setData(null)
@@ -86,7 +87,6 @@ export function useAsync<T>(
     return () => {
       ac.abort()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps array is the contract
   }, [enabled, keepPreviousData, ...deps])
 
   return { data, loading, error, errorStatus }

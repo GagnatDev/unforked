@@ -19,6 +19,7 @@ export function TodayIngredients({ ingredients }: TodayIngredientsProps) {
             const amount = [ing.quantity, ing.unit].filter(Boolean).join(' ').trim()
             return (
               <li
+                // biome-ignore lint/suspicious/noArrayIndexKey: read-only list; ingredients have no stable id
                 key={i}
                 // Quantity trails the name in its own colour: cooking reads the
                 // ingredient first, then how much of it.

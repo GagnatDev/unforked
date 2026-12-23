@@ -36,7 +36,7 @@ function handleMessage(event: MessageEvent): void {
   if (!data || typeof data !== 'object') return
   if (data.type === 'push' && isPayload(data.payload)) {
     const payload = data.payload
-    listeners.forEach((listener) => listener(payload))
+    listeners.forEach((listener) => { listener(payload) })
     return
   }
   if (data.type === 'push-navigate' && typeof data.url === 'string') {

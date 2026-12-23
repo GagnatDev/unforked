@@ -46,6 +46,7 @@ export const RecipeTagsInput = forwardRef<RecipeTagsInputHandle, RecipeTagsInput
 
     const { suggestions: apiSuggestions } = useTagSuggestions(draft, { excludeRecipeId })
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: re-show suggestions whenever the draft changes
     useEffect(() => {
       setSuggestionsDismissed(false)
     }, [draft])

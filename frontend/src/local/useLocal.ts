@@ -33,6 +33,7 @@ export function useLocal<T>(
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(() => enabled)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the caller-supplied deps array is the contract; read/stores are stable
   useEffect(() => {
     if (!enabled) {
       setData(null)
@@ -70,7 +71,6 @@ export function useLocal<T>(
       cancelled = true
       unsubscribe()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps array is the contract; read/stores are stable
   }, [enabled, ...deps])
 
   return { data, loading }

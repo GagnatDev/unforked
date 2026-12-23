@@ -46,7 +46,7 @@ export function PushToaster() {
     })
     return () => {
       unsubscribe()
-      timers.forEach((timer) => clearTimeout(timer))
+      timers.forEach((timer) => { clearTimeout(timer) })
     }
   }, [dismiss])
 

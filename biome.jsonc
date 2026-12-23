@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  // Respect .gitignore so build output and local artefacts are never linted.
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    // Lint the app (backend + frontend) and root config; skip vendored skill scripts.
+    "includes": [
+      "*.json",
+      "*.jsonc",
+      "backend/**",
+      "frontend/**",
+      "!**/dist",
+      "!**/coverage",
+      "!frontend/test-results",
+      "!frontend/playwright-report",
+      // Captured third-party HTML/JS used as importer test input.
+      "!backend/src/test/fixtures",
+      // Static image assets (icons), not source.
+      "!frontend/public/static"
+    ]
+  },
+  // Linter only: formatting and import sorting are out of scope.
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  // index.css uses Tailwind v4 directives (@theme, @apply, @source, ...).
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        // Our Input/Textarea wrappers render the native control inside the <label>.
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Input", "Textarea", "AutoGrowTextarea"] }
+        },
+        // Forms/groups deliberately delegate Escape and swipe handling for their interactive children.
+        "noNoninteractiveElementInteractions": "off",
+        // role="group" on a <div> is the intended ARIA pattern for our segmented controls; <fieldset> brings UA styling.
+        "useSemanticElements": "off"
+      },
+      "complexity": {
+        // Bracket access on Record<string, unknown> JSON-LD data is a deliberate style in the importer.
+        "useLiteralKeys": "off"
+      },
+      "style": {
+        // `!` is used deliberately after length/index checks (~80 sites).
+        "noNonNullAssertion": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // shadcn/ui generated components: keep them identical to upstream.
+      "includes": ["frontend/src/components/ui/**"],
+      "linter": {
+        "rules": {
+          "a11y": { "useKeyWithClickEvents": "off" },
+          "style": { "useImportType": "off" }
+        }
+      }
+    }
+  ]
+}

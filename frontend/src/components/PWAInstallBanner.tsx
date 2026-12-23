@@ -22,6 +22,7 @@ export function PWAInstallBanner({ onInstall }: Props) {
         {t('pwa.install')}
       </Button>
       <button
+        type="button"
         onClick={() => setDismissed(true)}
         aria-label={t('pwa.dismissInstall')}
         className="text-muted-foreground hover:text-foreground"

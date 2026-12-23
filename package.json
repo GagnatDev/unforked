@@ -10,7 +10,11 @@
     "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
     "test": "pnpm -r run test",
+    "lint": "biome lint --error-on-warnings .",
     "dev:frontend": "pnpm --filter meal-planning-frontend run dev",
     "dev:backend": "pnpm --filter @unforked/backend run dev"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11"
   }
 }

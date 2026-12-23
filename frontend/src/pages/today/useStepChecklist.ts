@@ -17,6 +17,7 @@ export function useStepChecklist(steps: string[], storageKey: string | null): St
   // Stable across fresh `[]` references with the same step text (avoids hydrate effect loops in tests).
   const stepsKey = steps.join('\u0000')
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `steps` is tracked via stepsKey to avoid unstable [] identity loops
   useEffect(() => {
     if (!storageKey || steps.length === 0) {
       setCheckedSteps(steps.map(() => false))
@@ -39,7 +40,6 @@ export function useStepChecklist(steps: string[], storageKey: string | null): St
       // Corrupt JSON: start over rather than trusting it.
       setCheckedSteps(steps.map(() => false))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `steps` tracked via stepsKey to avoid unstable [] identity loops
   }, [storageKey, stepsKey])
 
   useEffect(() => {

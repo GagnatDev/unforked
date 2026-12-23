@@ -53,7 +53,7 @@ function definePushGlobals(): void {
     value: { ready: Promise.resolve({ pushManager }), addEventListener: vi.fn() },
     configurable: true,
   })
-  vi.stubGlobal('PushManager', function PushManager() {})
+  vi.stubGlobal('PushManager', class PushManager {})
   vi.stubGlobal('Notification', {
     permission: 'default',
     requestPermission: vi.fn().mockResolvedValue('granted'),

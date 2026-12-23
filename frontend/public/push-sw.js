@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
   } catch {
     // Not JSON — ignore rather than crash the handler.
   }
-  if (!payload || !payload.title) return
+  if (!payload?.title) return
 
   event.waitUntil(
     (async () => {
@@ -58,7 +58,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/'
+  const url = event.notification.data?.url || '/'
 
   event.waitUntil(
     (async () => {

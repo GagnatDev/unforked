@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import { currentUser } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
-import { UserRepository, type UserRow } from "../storage/userRepository.js";
+import type { UserRepository, UserRow } from "../storage/userRepository.js";
 
 export interface FamilyContext {
   user: UserRow;
