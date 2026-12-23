@@ -615,7 +615,7 @@ export function scheduleSync(keys: string[] = []): void {
     postCrossTab({ kind: 'outbox-kick', keys, catchUp: catchUpRequested })
     return
   }
-  keys.forEach(key => manualKeys.add(key))
+  keys.forEach(key => { manualKeys.add(key) })
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return
   if (manualRun) { syncRequested = true; return }
   if (scheduleTimer !== undefined) return
@@ -643,7 +643,7 @@ async function runManualSync(
 ): Promise<void> {
   let recover = options.recover ?? false
   if (options.catchUp) catchUpRequested = true
-  keys.forEach(key => manualKeys.add(key))
+  keys.forEach(key => { manualKeys.add(key) })
   if (manualRun) { syncRequested = true; return manualRun }
   clearTimeout(scheduleTimer)
   scheduleTimer = undefined
@@ -662,15 +662,15 @@ async function runManualSync(
         const catchUp = catchUpRequested
         catchUpRequested = false
         if (catchUp) {
-          getObservedPullKeys().forEach(key => manualKeys.add(key))
+          getObservedPullKeys().forEach(key => { manualKeys.add(key) })
           // Startup discovers existing caches as well as demand persisted before
           // a failed/absent pull. No route needs to mount to keep those fresh.
-          if (started) (await listKnownPullKeys()).forEach(key => manualKeys.add(key))
+          if (started) (await listKnownPullKeys()).forEach(key => { manualKeys.add(key) })
         }
         const push = await drainOutbox() // Includes an already-running drain.
         // What we just pushed may read back differently (server categories,
         // versions, trips), so its view joins this pass — nothing else does.
-        push.pushedKeys.forEach(key => manualKeys.add(key))
+        push.pushedKeys.forEach(key => { manualKeys.add(key) })
         const batch = [...manualKeys]
         manualKeys.clear()
         // Retain the conservative manual push-first barrier. Recipe application

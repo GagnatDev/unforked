@@ -57,8 +57,8 @@ function definePushGlobals(): void {
     },
     configurable: true,
   })
-  emitSwMessage = (event) => handlers.forEach((fn) => fn(event))
-  vi.stubGlobal('PushManager', function PushManager() {})
+  emitSwMessage = (event) => handlers.forEach((fn) => { fn(event) })
+  vi.stubGlobal('PushManager', class PushManager {})
   vi.stubGlobal('Notification', {
     permission: 'default',
     requestPermission: vi.fn().mockResolvedValue('granted'),

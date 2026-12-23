@@ -17,6 +17,7 @@ export function StepListEditor({ steps, onAdd, onUpdate, onRemove }: Props) {
     <section className="rounded-2xl bg-card p-4 text-card-foreground">
       <h3 className="mb-2 text-base font-semibold">{t('recipeForm.steps')}</h3>
       {steps.map((step, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: steps are plain strings with no stable id; position is their identity
         <div key={i} className="mb-3">
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-muted-foreground">

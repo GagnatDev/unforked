@@ -70,14 +70,14 @@ export function useRecipeFormState(id: string | undefined) {
 
   const update = useCallback((patch: Partial<RecipeDoc>) => {
     setDoc((d) => ({ ...d, ...patch }))
-  }, [])
+  }, [setDoc])
 
   const addIngredient = useCallback(() => {
     setDoc((d) => ({
       ...d,
       ingredients: [...d.ingredients, { name: '', quantity: '', unit: '' }],
     }))
-  }, [])
+  }, [setDoc])
 
   const updateIngredient = useCallback((i: number, patch: Partial<Ingredient>) => {
     setDoc((d) => ({
@@ -86,14 +86,14 @@ export function useRecipeFormState(id: string | undefined) {
         j === i ? { ...ing, ...patch } : ing
       ),
     }))
-  }, [])
+  }, [setDoc])
 
   const removeIngredient = useCallback((i: number) => {
     setDoc((d) => ({
       ...d,
       ingredients: d.ingredients.filter((_, j) => j !== i),
     }))
-  }, [])
+  }, [setDoc])
 
   const moveIngredient = useCallback((from: number, to: number) => {
     setDoc((d) => {
@@ -104,25 +104,25 @@ export function useRecipeFormState(id: string | undefined) {
       ingredients.splice(to, 0, moved)
       return { ...d, ingredients }
     })
-  }, [])
+  }, [setDoc])
 
   const addStep = useCallback(() => {
     setDoc((d) => ({ ...d, steps: [...d.steps, ''] }))
-  }, [])
+  }, [setDoc])
 
   const updateStep = useCallback((i: number, value: string) => {
     setDoc((d) => ({
       ...d,
       steps: d.steps.map((s, j) => (j === i ? value : s)),
     }))
-  }, [])
+  }, [setDoc])
 
   const removeStep = useCallback((i: number) => {
     setDoc((d) => ({
       ...d,
       steps: d.steps.filter((_, j) => j !== i),
     }))
-  }, [])
+  }, [setDoc])
 
   return {
     doc,

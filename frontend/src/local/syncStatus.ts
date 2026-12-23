@@ -36,7 +36,7 @@ function publish(key: string, runId: string, outcome: SyncOutcome, broadcast = t
     outcomes.set(key, outcome.failure)
   }
   snapshot = { active: activeRuns.size > 0, failure: [...outcomes.values()].find(Boolean) ?? null }
-  listeners.forEach(listener => listener())
+  listeners.forEach(listener => { listener() })
   if (broadcast) postCrossTab({ kind: 'sync-outcome', sourceId, key, runId, outcome })
 }
 
@@ -58,7 +58,7 @@ export function startSyncStatus(): void {
         if (!activeRuns.has(run.runId) && !knownBeforeSnapshot.has(run.key)) activeRuns.set(run.runId, { ...run, lastSeen: Date.now() })
       }
       snapshot = { active: activeRuns.size > 0, failure: [...outcomes.values()].find(Boolean) ?? null }
-      listeners.forEach(listener => listener())
+      listeners.forEach(listener => { listener() })
     }
     if (message.kind === 'sync-outcome') publish(message.key, message.runId, message.outcome, false, message.sourceId)
     if (message.kind === 'sync-heartbeat') {

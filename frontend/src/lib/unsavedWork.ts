@@ -21,7 +21,7 @@ export function holdUnsavedWork(): () => void {
     if (released) return
     released = true
     holds--
-    if (holds === 0) listeners.forEach((listener) => listener())
+    if (holds === 0) listeners.forEach((listener) => { listener() })
   }
 }
 

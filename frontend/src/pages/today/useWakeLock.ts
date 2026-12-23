@@ -20,8 +20,7 @@ export function useWakeLock(keepAwake: boolean): { wakeLockSupported: boolean } 
     let released = false
     const request = async () => {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const wl = await (navigator as any).wakeLock.request('screen')
+        const wl = await navigator.wakeLock.request('screen')
         if (!released) setWakeLock(wl as WakeLockSentinelLike)
         wl.addEventListener?.('release', () => setWakeLock(null))
       } catch {

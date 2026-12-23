@@ -263,7 +263,7 @@ const isLetter = (ch: string): boolean => /\p{L}/u.test(ch);
 
 /** True when `keyword` matches `name` at some word start (see KEYWORDS note). */
 function keywordMatches(name: string, keyword: string): boolean {
-  for (let i = 0; (i = name.indexOf(keyword, i)) !== -1; i += 1) {
+  for (let i = name.indexOf(keyword); i !== -1; i = name.indexOf(keyword, i + 1)) {
     const atWordStart = i === 0 || !isLetter(name[i - 1]!);
     if (!atWordStart) continue;
     if (keyword.length >= 4) return true;

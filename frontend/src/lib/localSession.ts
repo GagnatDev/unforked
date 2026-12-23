@@ -20,7 +20,7 @@ export function setLocalSessionState(next: LocalSessionState): void {
   epoch++
   controller.abort()
   controller = new AbortController()
-  listeners.forEach(listener => listener())
+  listeners.forEach(listener => { listener() })
 }
 export function registerSessionVerifier(next: () => Promise<void>): () => void {
   verifier = next

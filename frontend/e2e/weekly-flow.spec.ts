@@ -1,4 +1,4 @@
-import { expect, test, type Route } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { selectMealPlanRecipe } from './meal-plan-select'
 
 /** Must match [playwright.config.ts](playwright.config.ts) e2e backend port (see `E2E_BACKEND_PORT`). */
@@ -8,14 +8,6 @@ const backendOrigin =
 
 /** Frozen instant: calendar \"current\" week is 2026-W25; meal plan / shopping list default to next week (2026-W26). */
 const FROZEN_NOW = new Date(Date.UTC(2026, 5, 15, 12, 0, 0))
-
-async function fulfillJson(route: Route, body: unknown) {
-  await route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify(body),
-  })
-}
 
 test.describe('weekly flow (recipes → meal plan → shopping list → today)', { tag: '@integration' }, () => {
   test('user plans a week and sees it reflected in shopping list and Today view', async ({

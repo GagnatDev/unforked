@@ -23,6 +23,7 @@ export function AutoGrowTextarea({
     el.style.height = `${el.scrollHeight + 2}px`
   }, [])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the controlled value changes
   useLayoutEffect(() => {
     resize()
   }, [resize, value])

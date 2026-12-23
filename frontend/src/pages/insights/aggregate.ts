@@ -60,7 +60,7 @@ export function dayDate(weekId: string, day: string): Date | null {
   const monday = mondayOfWeekId(weekId)
   if (!monday) return null
   const offset = (DAYS as readonly string[]).indexOf(day)
-  return addDays(monday, offset < 0 ? 0 : offset)
+  return addDays(monday, Math.max(0, offset))
 }
 
 export function periodKey(date: Date, granularity: Granularity): string {

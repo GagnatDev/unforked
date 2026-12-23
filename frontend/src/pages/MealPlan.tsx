@@ -78,6 +78,7 @@ export default function MealPlan() {
   )
   const loading = localLoading
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resets editor state whenever the week changes
   useEffect(() => {
     setPlan(null)
     setSavedPlan(null)
@@ -88,6 +89,7 @@ export default function MealPlan() {
     setError(null)
   }, [weekId])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs per store snapshot; plan/savedPlan only guard adoption
   useEffect(() => {
     if (!data) return
     setRecipes(data.recipes)
@@ -98,7 +100,6 @@ export default function MealPlan() {
     if (hasUnsavedEdits) return
     setPlan(data.plan)
     setSavedPlan(data.plan)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per store snapshot; plan/savedPlan only guard adoption
   }, [data])
 
   const assignments = plan?.assignments ?? []

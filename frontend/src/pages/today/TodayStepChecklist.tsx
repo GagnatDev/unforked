@@ -40,6 +40,7 @@ export function TodayStepChecklist({
             const checked = Boolean(checkedSteps[i])
             return (
               <li
+                // biome-ignore lint/suspicious/noArrayIndexKey: checked state is stored by step position
                 key={i}
                 className={cn(
                   'rounded-xl',

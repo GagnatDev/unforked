@@ -6,7 +6,6 @@ import { ApiKeyRepository, type ApiKeyRow } from "../storage/apiKeyRepository.js
 import { HttpError } from "./error.js";
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       apiKey?: ApiKeyRow;
@@ -33,7 +32,7 @@ export function requireApiKey(db: Db): RequestHandler {
   return async (req, res, next) => {
     const header = req.get("authorization");
     const token = header?.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : undefined;
-    if (!token || !token.startsWith(API_KEY_PREFIX)) {
+    if (!token?.startsWith(API_KEY_PREFIX)) {
       reject(res, "missing or malformed bearer token", req.path);
       return;
     }

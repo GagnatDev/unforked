@@ -252,7 +252,11 @@ it('reconciles a late meal-plan pull without replacing the queued local edit', a
   vi.spyOn(api.mealPlans, 'getCurrent').mockImplementation(() => new Promise((resolve) => { finish = resolve }))
   const realSync = await vi.importActual<typeof import('@/local/sync')>('@/local/sync')
   let initialPull!: Promise<void>
-  mocks.pull.mockImplementation((week?: string) => week === weekId ? (initialPull = realSync.pullMealPlan(week)) : Promise.resolve())
+  mocks.pull.mockImplementation((week?: string) => {
+    if (week !== weekId) return Promise.resolve()
+    initialPull = realSync.pullMealPlan(week)
+    return initialPull
+  })
   render(<MemoryRouter><MealPlan /></MemoryRouter>)
   const controls = await screen.findAllByRole('combobox', { name: /recipe for monday/i })
   await selectOption(controls[0], 'Local soup')

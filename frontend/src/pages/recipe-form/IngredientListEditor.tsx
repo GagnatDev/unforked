@@ -134,6 +134,7 @@ export function IngredientListEditor({
         const isTarget = armedIndex != null && armedIndex !== i
         return (
           <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id; position is their identity
             key={i}
             data-ingredient-row={i}
             className={cn(

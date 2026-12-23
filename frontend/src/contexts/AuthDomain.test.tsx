@@ -37,16 +37,16 @@ function Workspace() {
   return <>
     <span>{auth.user?.email}</span>
     <span>{auth.accountMismatch ? 'account mismatch' : auth.liveSession ? 'live' : 'local only'}</span>
-    <button onClick={() => void auth.refreshUser()}>Verify</button>
-    <button onClick={() => void auth.logout()}>Logout</button>
+    <button type="button" onClick={() => void auth.refreshUser()}>Verify</button>
+    <button type="button" onClick={() => void auth.logout()}>Logout</button>
     <RequireAuth>
       <div>workspace</div>
       <span>{recipe.data?.doc.name}</span>
       <span>persons:{plan.data?.defaultPersons ?? 0}</span>
       <span>items:{shopping.data?.items.length ?? 0}</span>
-      <button onClick={() => void updateRecipe('r1', { ...doc, name: 'Edited soup' })}>Edit recipe</button>
-      <button onClick={() => void saveMealPlan(week, { weekIdentifier: week, defaultPersons: 3, assignments: [] })}>Edit plan</button>
-      <button onClick={() => void addShoppingItem(week, 'Milk')}>Edit shopping</button>
+      <button type="button" onClick={() => void updateRecipe('r1', { ...doc, name: 'Edited soup' })}>Edit recipe</button>
+      <button type="button" onClick={() => void saveMealPlan(week, { weekIdentifier: week, defaultPersons: 3, assignments: [] })}>Edit plan</button>
+      <button type="button" onClick={() => void addShoppingItem(week, 'Milk')}>Edit shopping</button>
       <RequireLiveSession><div>live settings</div></RequireLiveSession>
     </RequireAuth>
   </>

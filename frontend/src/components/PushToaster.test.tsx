@@ -17,7 +17,7 @@ function wireServiceWorkerMessages(): void {
     configurable: true,
   })
   startPushMessages()
-  emitSwMessage = (event) => handlers.forEach((fn) => fn(event))
+  emitSwMessage = (event) => handlers.forEach((fn) => { fn(event) })
 }
 
 function LocationProbe() {

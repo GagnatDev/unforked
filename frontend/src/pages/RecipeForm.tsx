@@ -107,22 +107,21 @@ export default function RecipeForm() {
         )}
       </div>
       {!id && (
-        <>
-          <RecipeImportUrlDialog
-            open={importOpen}
-            onOpenChange={setImportOpen}
-            onImported={({ doc: imported, warnings }) => {
-              setDoc(imported)
-              setImportWarnings(warnings)
-            }}
-          />
-        </>
+        <RecipeImportUrlDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          onImported={({ doc: imported, warnings }) => {
+            setDoc(imported)
+            setImportWarnings(warnings)
+          }}
+        />
       )}
       {!id && importWarnings.length > 0 && (
         <div className="mb-4 rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground">
           <p className="mb-1 font-semibold text-foreground">{t('recipeForm.importNotes')}</p>
           <ul className="mb-2 list-disc pl-5">
             {importWarnings.map((w, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static list of warning strings that may repeat
               <li key={i}>{w}</li>
             ))}
           </ul>

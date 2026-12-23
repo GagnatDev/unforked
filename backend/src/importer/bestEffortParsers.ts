@@ -126,7 +126,7 @@ function parseInstructions(el: unknown): string[] {
   if (Array.isArray(el)) return el.flatMap(parseInstructions);
   if (isObject(el)) {
     const text = asString(el["text"]);
-    return text && text.trim() ? [text] : [];
+    return text?.trim() ? [text] : [];
   }
   return [];
 }

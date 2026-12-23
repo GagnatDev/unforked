@@ -26,6 +26,7 @@ export function useBackgroundPull(
   const [pulling, setPulling] = useState(() => enabled)
   const [error, setError] = useState<string | null>(null)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the caller-supplied deps array is the contract; pull is stable
   useEffect(() => {
     if (!enabled) {
       setPulling(false)
@@ -49,7 +50,6 @@ export function useBackgroundPull(
     return () => {
       stale = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps array is the contract; pull is stable
   }, [enabled, ...deps])
 
   return { pulling, error }
