@@ -76,7 +76,9 @@ jobs:
   # SPA) and runs the @integration Playwright specs against it, so a dependency
   # bump that breaks bundling or the runtime image fails the PR instead of the
   # post-merge deploy. Independent of `verify`: it builds inside Docker, so it
-  # runs in parallel for faster feedback. Nothing is pushed.
+  # runs in parallel for faster feedback. On pull requests nothing is pushed. On
+  # a push to main the image is pushed as `unforked:<sha>` once the tests pass,
+  # and deploy.yml rolls out exactly that image, pinned by digest.
   image:
     runs-on: ubuntu-latest
     permissions:
@@ -164,3 +166,18 @@ jobs:
       - name: Container logs
         if: failure()
         run: docker logs unforked
+
+      # Only after every check above has passed, and only for main: this is the
+      # image deploy.yml rolls out (it never rebuilds).
+      - name: Push the tested image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          IMAGE: rg.fr-par.scw.cloud/homectl/unforked
+        run: |
+          echo "$SCW_SECRET_KEY" | docker login rg.fr-par.scw.cloud -u nologin --password-stdin
+          docker tag unforked:ci "$IMAGE:$GITHUB_SHA"
+          docker tag unforked:ci "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+          echo "Pushed $(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")" >> "$GITHUB_STEP_SUMMARY"
