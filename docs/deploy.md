@@ -1,6 +1,6 @@
 # Deploying unforked to homectl Kubernetes
 
-Production runs on the homectl Kapsule cluster (`homectl` namespace). CI on `main` must pass before the **Deploy to Kubernetes** workflow builds the image and applies `k8s/deployment.yml`.
+Production runs on the homectl Kapsule cluster (`homectl` namespace). On every push to `main`, the CI `image` job builds the production image, tests it, and pushes it as `unforked:<sha>`. When CI passes, the **Deploy to Kubernetes** workflow rolls out that exact image, pinned by digest, and applies `k8s/deployment.yml`. It never rebuilds. A manual run (`workflow_dispatch`) is only allowed from `main`, for a commit whose CI run on `main` passed. Deploys run in the `production` environment and never cancel a rollout that is in progress.
 
 ## One-time setup
 
