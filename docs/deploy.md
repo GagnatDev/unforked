@@ -2,6 +2,14 @@
 
 Production runs on the homectl Kapsule cluster (`homectl` namespace). On every push to `main`, the CI `image` job builds the production image, tests it, and pushes it as `unforked:<sha>`. When CI passes, the **Deploy to Kubernetes** workflow rolls out that exact image, pinned by digest, and applies `k8s/deployment.yml`. It never rebuilds. A manual run (`workflow_dispatch`) is only allowed from `main`, for a commit whose CI run on `main` passed. Deploys run in the `production` environment and never cancel a rollout that is in progress.
 
+**Smoke test and automatic rollback.** Once `kubectl rollout status` succeeds, the deploy job checks the new pod:
+- `/ready` returns 200, which means the app and its database are up. The check runs inside the pod.
+- The machine API's `/machine/v1/me` answers on the pod's loopback. The NetworkPolicy only lets Aivo reach it through the Service.
+- The `unforked-machine` Service has a ready endpoint.
+- `https://unforked.homectl.no/` answers through the ingress and the auth sidecar.
+
+If the rollout times out or any of these checks fail, the job runs `kubectl rollout undo` back to the revision that was live before the deploy, waits for that rollout, and fails, so GitHub notifies about the failed run. Migrations are not undone, which is why they must stay backward compatible (see AGENTS.md).
+
 ## One-time setup
 
 ### GitHub repository secrets
@@ -12,6 +20,7 @@ Production runs on the homectl Kapsule cluster (`homectl` namespace). On every p
 | `SCW_SECRET_KEY` | Scaleway API secret (docker login + `scw` CLI) |
 | `SCW_ORGANIZATION_ID` | Scaleway organization UUID |
 | `SCW_PROJECT_ID` | Scaleway project UUID (same as homectl-infra; cluster lives in this project) |
+| `SMOKE_MACHINE_API_KEY` | Optional. A **read**-scoped machine API key (`ufk_…`) for the post-deploy smoke test. Create one under a dedicated account in the app's API key settings. If it isn't set, the smoke test only checks that the machine API rejects unauthenticated calls (401). |
 | `K8S_CLUSTER_ID` | Full cluster ID from `terraform -chdir=terraform output -raw cluster_id` in homectl-infra (includes `fr-par/` prefix) |
 
 Use the **same** `SCW_*` values as in the homectl-infra repo, or create API keys with Kubernetes + Container Registry permissions on the homectl project. Docker login can succeed while kubeconfig fails if the key lacks K8s access or targets the wrong project (Scaleway often returns 404).

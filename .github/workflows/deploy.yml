@@ -87,10 +87,101 @@ jobs:
           args: k8s kubeconfig install ${{ secrets.K8S_CLUSTER_ID }} region=fr-par
 
       - name: Deploy to cluster
+        id: apply
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
           sed -i "s|rg.fr-par.scw.cloud/homectl/unforked:\$IMAGE_TAG|$IMAGE_REF|" k8s/deployment.yml
           grep -q "image: $IMAGE_REF" k8s/deployment.yml
+          # Remember the revision that is live now, so a failed rollout can go
+          # back to exactly it (and a no-op apply never rolls back further).
+          before=$(kubectl get deployment/unforked -n homectl \
+            -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+          echo "before=$before" >> "$GITHUB_OUTPUT"
           kubectl apply -f k8s/deployment.yml
+
+      - name: Wait for the rollout
+        run: kubectl rollout status deployment/unforked -n homectl --timeout=300s
+
+      # Checks the new pod from the inside and the public entry from the outside.
+      # The machine API is only reachable from Aivo's pods (NetworkPolicy), so it
+      # is called on the pod's loopback; the Service is checked for a ready
+      # endpoint. With the SMOKE_MACHINE_API_KEY secret set (a read-scoped key),
+      # an authenticated call must return 200; without it, an unauthenticated
+      # call must return 401 (listener up, auth enforced).
+      - name: Smoke test the new pod
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+          SMOKE_MACHINE_API_KEY: ${{ secrets.SMOKE_MACHINE_API_KEY }}
+        run: |
+          pod=$(kubectl get pods -n homectl -l app=unforked -o json | jq -r --arg img "$IMAGE_REF" '
+            .items[]
+            | select(.metadata.deletionTimestamp == null)
+            | select(any(.spec.containers[]; .image == $img))
+            | .metadata.name' | head -1)
+          if [ -z "$pod" ]; then
+            echo "::error::No running pod with $IMAGE_REF"
+            exit 1
+          fi
+          echo "Smoke testing pod $pod"
+
+          echo "→ /ready (app + database)"
+          kubectl exec -n homectl "$pod" -c unforked -- node -e '
+            fetch("http://127.0.0.1:8080/ready")
+              .then((r) => { console.log("/ready", r.status); process.exit(r.ok ? 0 : 1); })
+              .catch((e) => { console.error(e.message); process.exit(1); });'
+
+          echo "→ machine API /machine/v1/me"
+          # The key goes over stdin, never on a command line.
+          printf '%s' "$SMOKE_MACHINE_API_KEY" | kubectl exec -i -n homectl "$pod" -c unforked -- node -e '
+            let key = "";
+            process.stdin.on("data", (d) => (key += d));
+            process.stdin.on("end", async () => {
+              key = key.trim();
+              const headers = key ? { authorization: `Bearer ${key}` } : {};
+              const want = key ? 200 : 401;
+              try {
+                const r = await fetch("http://127.0.0.1:8081/machine/v1/me", { headers });
+                console.log("/machine/v1/me", r.status, key ? "(with key)" : "(no key)");
+                process.exit(r.status === want ? 0 : 1);
+              } catch (e) {
+                console.error(e.message);
+                process.exit(1);
+              }
+            });'
+          if [ -z "$SMOKE_MACHINE_API_KEY" ]; then
+            echo "::notice::SMOKE_MACHINE_API_KEY is not set; checked that the machine API rejects unauthenticated calls instead of an authenticated call"
+          fi
+
+          echo "→ unforked-machine Service has a ready endpoint"
+          kubectl get endpointslices -n homectl -l kubernetes.io/service-name=unforked-machine -o json \
+            | jq -e '[.items[].endpoints[]? | select(.conditions.ready)] | length > 0'
+
+          echo "→ public entry (ingress → auth sidecar)"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://unforked.homectl.no/)
+          echo "https://unforked.homectl.no/ → $code"
+          case "$code" in
+            2*|3*|401) ;;
+            *) echo "::error::Public entry returned $code"; exit 1 ;;
+          esac
+
+      # Runs if anything after the apply failed (rollout timeout or smoke test).
+      # Only rolls back if the apply actually created a new revision. Migrations
+      # are not undone: they must stay backward compatible (AGENTS.md).
+      - name: Roll back on failure
+        if: failure() && steps.apply.outcome != 'skipped'
+        env:
+          BEFORE: ${{ steps.apply.outputs.before }}
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          now=$(kubectl get deployment/unforked -n homectl \
+            -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+          if [ -z "$BEFORE" ] || [ "$now" = "$BEFORE" ]; then
+            echo "::error::Deploy of $SHA failed; no new revision was created, so nothing was rolled back"
+            exit 1
+          fi
+          kubectl rollout undo deployment/unforked -n homectl --to-revision="$BEFORE"
           kubectl rollout status deployment/unforked -n homectl --timeout=300s
+          echo "::error::Deploy of $SHA failed its rollout or smoke test and was rolled back to revision $BEFORE"
+          echo "Rolled back to revision $BEFORE after a failed deploy of $SHA" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
