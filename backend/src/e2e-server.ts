@@ -9,6 +9,7 @@
 // must be set before the app modules are imported — hence the dynamic imports
 // after the container starts.
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { TEST_POSTGRES_IMAGE } from "./test/postgres.js";
 
 process.env.PORT = process.env.E2E_BACKEND_PORT ?? "18080";
 process.env.DISABLE_AUTH = "true";
@@ -17,7 +18,7 @@ let container: StartedPostgreSqlContainer | undefined;
 if (process.env.E2E_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.E2E_DATABASE_URL;
 } else {
-  container = await new PostgreSqlContainer("postgres:17-alpine").start();
+  container = await new PostgreSqlContainer(TEST_POSTGRES_IMAGE).start();
   process.env.DATABASE_URL = container.getConnectionUri();
 }
 

@@ -58,7 +58,7 @@ jobs:
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ steps.target.outputs.sha }}
 
@@ -78,7 +78,7 @@ jobs:
           echo "Deploying $IMAGE@$digest ($SHA)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Setup Scaleway CLI and get kubeconfig
-        uses: scaleway/action-scw@v0
+        uses: scaleway/action-scw@2e34a1eb35cf3cac627f24643a101fea269cbd83 # v0
         with:
           access-key: ${{ secrets.SCW_ACCESS_KEY }}
           secret-key: ${{ secrets.SCW_SECRET_KEY }}
