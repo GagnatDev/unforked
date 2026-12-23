@@ -1,7 +1,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build frontend + backend (single Node toolchain, pnpm workspaces)
 # -----------------------------------------------------------------------------
-FROM node:24.24.0-alpine AS build
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 WORKDIR /app
 
 RUN corepack enable
@@ -21,7 +21,7 @@ RUN pnpm --filter meal-planning-frontend run build \
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime (Node 24.24.0, no node_modules — everything is bundled)
 # -----------------------------------------------------------------------------
-FROM node:24.24.0-alpine
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 WORKDIR /app
 
 RUN adduser -D -g "" appuser
