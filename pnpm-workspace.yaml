@@ -9,6 +9,11 @@ allowBuilds:
   sharp: true
   ssh2: false
 
+# Smallest age-gate exemption for GHSA-w4q2-6pcp-m7vr. The override below still
+# pins this exact version so a later `pnpm update` cannot float past it.
+minimumReleaseAgeExclude:
+  - i18next@27.2.17
+
 overrides:
   # Keeps the tree on one Node 24 types version, matching the Node 24 LTS runtime.
   # @types/ssh2 (via testcontainers) asks for ^18 and npm's latest is 26.x, so dropping
@@ -18,7 +23,10 @@ overrides:
 
   # Hold releases published after 2026-12-24T08:28Z that are not security fixes.
   # Drop a pin once that release is older than 24 hours.
-  i18next: 27.2.16
+  # i18next 27.2.17 is a security exception (GHSA-w4q2-6pcp-m7vr, published
+  # 2026-12-25T08:07Z, patched versions: 27.2.17, affected: <=27.2.16). Pin it
+  # rather than dropping the hold so a later `pnpm update` cannot float past it.
+  i18next: 27.2.17
   react-i18next: 18.0.4
   electron-to-chromium: 1.5.514
   node-releases: 2.0.70
