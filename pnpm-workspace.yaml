@@ -16,12 +16,11 @@ overrides:
   # with the Node 24 line, and do not drop it while the repo is on Node 24.
   "@types/node": 24.19.5
 
-  # Hold releases published after 2026-12-17T08:23Z that are not security fixes.
+  # Hold releases published after 2026-12-24T08:28Z that are not security fixes.
   # Drop a pin once that release is older than 24 hours.
-  "@aws-sdk/client-s3": 3.1192.0
-  "@aws-sdk/s3-request-presigner": 3.1192.0
-  "@playwright/test": 1.66.0
-  baseline-browser-mapping: 2.11.44
-  electron-to-chromium: 1.5.511
-  i18next: 27.2.13
-  i18next-browser-languagedetector: 8.3.1
+  i18next: 27.2.16
+  react-i18next: 18.0.4
+  electron-to-chromium: 1.5.514
+  node-releases: 2.0.70
+  # minimatch 11.0.23 is inside the gate; older majors stay unconstrained.
+  "minimatch@11": 11.0.22
