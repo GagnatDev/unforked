@@ -20,8 +20,8 @@
     "e2e:server": "tsx src/e2e-server.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1197.0",
-    "@aws-sdk/s3-request-presigner": "^3.1197.0",
+    "@aws-sdk/client-s3": "^3.1200.0",
+    "@aws-sdk/s3-request-presigner": "^3.1200.0",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
     "date-fns": "^4.4.0",
@@ -35,7 +35,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@testcontainers/postgresql": "^12.2.3",
+    "@testcontainers/postgresql": "^12.2.4",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
@@ -46,7 +46,7 @@
     "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "~7.1.2",
     "vitest": "^5.1.2"
   }
